@@ -255,3 +255,64 @@ details p{margin-top:8px;color:var(--ink)}
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important}
 }
+
+/* home sections (Step 3) */
+.pincode-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding-top:12px;padding-bottom:4px;font-size:14px}
+.pincode-strip input{font-family:inherit;font-size:16px;padding:8px 12px;
+  border:1.5px solid var(--line);border-radius:12px;width:120px;min-height:44px}
+.bubbles{display:flex;gap:16px;overflow-x:auto;padding-top:12px;padding-bottom:12px;
+  scrollbar-width:none}
+.bubble{flex:0 0 auto;background:none;border:0;display:flex;flex-direction:column;
+  align-items:center;gap:4px;font-size:14px;font-weight:700;min-width:64px}
+.bubble img{width:64px;height:64px;border-radius:50%;object-fit:cover;
+  border:2px solid var(--blush)}
+.banner-wrap{padding-bottom:8px}
+.banner-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
+  scrollbar-width:none;border-radius:8px}
+.banner{position:relative;flex:0 0 100%;scroll-snap-align:start;aspect-ratio:4/5;
+  max-height:520px;overflow:hidden;background:var(--ink)}
+.banner img{width:100%;height:100%;object-fit:cover}
+.banner-shade{position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 45%,rgba(35,28,31,.72))}
+.banner-text{position:absolute;left:0;right:0;bottom:0;padding:20px 16px;color:#fff}
+.banner-text h2{font-size:32px}
+.banner-text p{margin:4px 0 12px}
+.dots{display:flex;gap:8px;justify-content:center;padding:12px 0 4px}
+.dots button{width:8px;height:8px;border-radius:999px;border:0;
+  background:var(--line);padding:0;min-width:8px}
+.dots button.on{background:var(--rani);width:24px}
+.neck-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.neck-tile{background:var(--mist);border:1px solid var(--line);border-radius:8px;
+  padding:12px 8px;color:var(--rani);font-weight:700;font-size:14px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px}
+.neck-tile svg{width:72px;height:60px}
+.neck-tile span{color:var(--ink)}
+.card-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;
+  scrollbar-width:none;scroll-snap-type:x proximity}
+.card-row .card{flex:0 0 46%;max-width:240px;scroll-snap-align:start}
+.price-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:12px}
+.price-tile{background:var(--blush);border:1px solid var(--line);border-radius:8px;
+  padding:16px 8px;font-weight:800;font-size:16px;color:var(--rani);min-height:56px}
+.shorts-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.short-card{flex:0 0 160px;display:flex;flex-direction:column;gap:8px}
+.short-thumb{position:relative;border:0;padding:0;border-radius:8px;overflow:hidden;
+  aspect-ratio:9/16;background:var(--mist)}
+.short-thumb img{width:100%;height:100%;object-fit:cover}
+.play-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  background:var(--rani);color:#fff;font-weight:800;font-size:14px;
+  padding:8px 16px;border-radius:999px}
+.short-player{width:100%;aspect-ratio:9/16;border:0;border-radius:8px}
+.offer-btn{width:100%;text-align:left;font-family:inherit;font-size:16px}
+.stitch-steps{position:relative}
+.promise-strip{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;
+  background:var(--mist);border-top:2px dashed var(--rani);
+  border-bottom:2px dashed var(--rani);padding:16px;font-weight:700;font-size:14px}
+.footer-links{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center}
+.footer-links a{color:var(--ink);font-weight:600;padding:8px 0;min-height:44px;
+  display:inline-flex;align-items:center}
+@media(min-width:860px){
+  .banner{aspect-ratio:16/7}
+  .neck-grid{grid-template-columns:repeat(6,1fr)}
+  .card-row .card{flex-basis:240px}
+}
