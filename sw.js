@@ -1,5 +1,5 @@
 // Network-first: always try the live site first, fall back to cache offline.
-const CACHE = "vidya-singh-shop-v5";
+const CACHE = "vidya-singh-shop-v6";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c =>
     c.addAll(["./", "./index.html", "./css/styles.css", "./js/data.js", "./js/app.js"])));
