@@ -591,32 +591,197 @@ function wishlistPage() {
       <button class="link-btn" onclick="go('design',${d.id})">View</button>
       <button class="link-btn" onclick="toggleWish(${d.id},event)">Remove</button></div>`);
 }
-function bagOrderText(total) {
-  const lines = cart.map(c => byId(c.designId)).filter(Boolean)
-    .map(d => `- ${d.name} — ${inr(d.price)}\n  ${designLink(d.id)}`);
-  return encodeURIComponent(
-    `Hello Vidya Singh, I want to order:\n${lines.join("\n")}\nTotal: ${inr(total)}`);
+// ---- Bag and checkout (Step 7) ----
+// Pickup/delivery charge in rupees — set when LILA confirms it.
+const DELIVERY_CHARGE = null;
+let lastRemoved = null;
+let checkoutStep = "address";
+
+function bagTotals() {
+  const stitching = cart.reduce((s, c) => s + (byId(c.designId)?.price || 0), 0);
+  const addons = cart.reduce((s, c) => s + (c.addons || [])
+    .reduce((a, id) => a + (ADDONS.find(x => x.id === id)?.price || 0), 0), 0);
+  const discount = WHATSAPP_NUMBER && cart.length ? 100 : 0;
+  const delivery = DELIVERY_CHARGE || 0;
+  return { stitching, addons, discount, delivery,
+           total: stitching + addons + delivery - discount };
+}
+function priceDetails() {
+  const t = bagTotals();
+  return `<div class="price-details">
+    <h3>Price details</h3>
+    <p><span>Stitching</span><strong>${inr(t.stitching)}</strong></p>
+    <p><span>Add-ons</span><strong>${inr(t.addons)}</strong></p>
+    <p><span>Pickup / delivery</span><strong>${DELIVERY_CHARGE == null
+      ? "To be confirmed" : inr(t.delivery)}</strong></p>
+    ${t.discount ? `<p class="discount"><span>FIRST100 discount</span>
+      <strong>− ${inr(t.discount)}</strong></p>` : ""}
+    <p class="grand"><span>Total</span><strong>${inr(t.total)}</strong></p>
+  </div>`;
+}
+function bagItem(c, i) {
+  const d = byId(c.designId); if (!d) return "";
+  const addonNames = (c.addons || [])
+    .map(id => ADDONS.find(a => a.id === id)?.name).filter(Boolean);
+  return `<div class="list-item bag-item">
+    <img src="${d.images[0]}" alt="${d.name} sample photo">
+    <div class="grow"><strong>${d.name}</strong><br>
+      <span class="muted">${c.neck || d.neck} · ${sleeveLabel({sleeve: c.sleeve || d.sleeve})}</span><br>
+      ${addonNames.length ? `<span class="muted">Add-ons: ${addonNames.join(", ")}</span><br>` : ""}
+      <span class="muted">Fabric: ${c.fabric === "ours" ? "Use your fabric"
+        : "I'll send my saree fabric" + (c.sendBy ? " (" +
+          {courier:"by courier",pickup:"Prayagraj pickup",drop:"drop at shop"}[c.sendBy] + ")" : "")}</span><br>
+      ${c.measurementProfile ? `<span class="muted">Measurements: ${c.measurementProfile}</span><br>` : ""}
+      <span class="price">${inr(c.price || d.price)}</span></div>
+    <div class="bag-actions">
+      <button class="link-btn" onclick="editBagItem(${i})">Edit</button>
+      <button class="link-btn" onclick="removeBagItem(${i})">Remove</button>
+    </div></div>`;
 }
 function bagPage() {
-  const total = cart.reduce((s, c) => s + (byId(c.designId)?.price || 0), 0);
-  simpleList("Your Bag", cart, "Your Bag is empty", (c, i) => {
-    const d = byId(c.designId); if (!d) return "";
-    return `<div class="list-item"><img src="${d.images[0]}" alt="${d.name} sample photo">
-      <div class="grow"><strong>${d.name}</strong><br>
-      <span class="price">${inr(d.price)}</span>
-      </div>
-      <button class="link-btn" onclick="cart.splice(${i},1);store.set('vs-cart',cart);counts();render()">Remove</button></div>`;
-  });
-  if (cart.length) app.innerHTML += `<div class="wrap page">
-    <p style="font-size:20px">Total so far: <strong class="price">${inr(total)}</strong>
-    <span class="muted">(add-ons and delivery extra)</span></p>
-    ${WHATSAPP_NUMBER
-      ? `<p style="margin-top:16px"><a class="btn" target="_blank" rel="noopener"
-           href="https://wa.me/${WHATSAPP_NUMBER}?text=${bagOrderText(total)}">Order on WhatsApp</a></p>`
-      : `<div class="notice"><strong>Ordering opens soon.</strong>
-         Your Bag is saved on this phone.</div>`}
-    </div>`;
+  app.innerHTML = `<div class="wrap page">
+    <h1>Your Bag</h1>
+    ${cart.length ? cart.map(bagItem).join("") + priceDetails() + `
+      <p style="margin-top:16px"><button class="btn" style="width:100%"
+        onclick="checkoutStep='address';go('checkout')">Continue</button></p>
+      ${WHATSAPP_NUMBER ? "" : `<div class="notice"><strong>Ordering opens soon.</strong>
+        Your Bag is saved on this phone.</div>`}`
+    : `<div class="empty"><h3>Your Bag is empty</h3>
+       <p><button class="btn small" onclick="go('designs')">See designs</button></p></div>`}
+    <div id="undoRoot"></div>
+  </div>`;
 }
+function editBagItem(i) {
+  const c = cart[i]; if (!c) return;
+  customise = { designId: c.designId, neck: c.neck || byId(c.designId).neck,
+    sleeve: c.sleeve || byId(c.designId).sleeve,
+    addons: new Set(c.addons || []), fabric: c.fabric || "send",
+    sendBy: c.sendBy || "courier", measurementProfile: c.measurementProfile || "" };
+  go("design", c.designId);
+}
+function removeBagItem(i) {
+  lastRemoved = { item: cart[i], index: i };
+  cart.splice(i, 1);
+  store.set("vs-cart", cart); counts(); render();
+  document.getElementById("undoRoot").innerHTML = `
+    <div class="undo-bar"><span>Removed from Bag</span>
+      <button onclick="undoRemove()">Undo</button></div>`;
+  setTimeout(() => {
+    const el = document.getElementById("undoRoot");
+    if (el) el.innerHTML = "";
+  }, 6000);
+}
+function undoRemove() {
+  if (!lastRemoved) return;
+  cart.splice(lastRemoved.index, 0, lastRemoved.item);
+  lastRemoved = null;
+  store.set("vs-cart", cart); counts(); render();
+}
+function checkoutPage() {
+  if (!cart.length && checkoutStep !== "done") return go("bag");
+  const addr = store.get("vs-address", {});
+  const steps = ["Address", "Review", "Order"];
+  const stepIdx = { address: 0, review: 1, done: 2 }[checkoutStep];
+  let body = "";
+  if (checkoutStep === "address") {
+    body = `<form id="addressForm" novalidate>
+      ${[["name","Full name","text"],["phone","Mobile number","tel"],
+         ["pincode","Pincode","numeric"],["address","Full address","text"],
+         ["city","City","text"],["state","State","text"]]
+        .map(f => `<label class="form-field">${f[1]}
+          <input name="${f[0]}" type="${f[2] === "numeric" ? "text" : f[2]}"
+            inputmode="${f[2] === "numeric" || f[2] === "tel" ? "numeric" : "text"}"
+            value="${addr[f[0]] || (f[0] === "pincode" ? store.get("vs-pincode","") : "")}"
+            aria-label="${f[1]}"></label>`).join("")}
+      <p class="form-error" id="addressError"></p>
+      <button class="btn" style="width:100%" type="submit">Review order</button>
+    </form>`;
+  } else if (checkoutStep === "review") {
+    body = `${cart.map(bagItem).join("")}
+      <div class="notice"><strong>Deliver to</strong><br>
+        ${addr.name}, ${addr.address}, ${addr.city}, ${addr.state} — ${addr.pincode}<br>
+        Mobile: ${addr.phone}</div>
+      ${priceDetails()}
+      <p class="muted" style="margin:12px 0">Payment details will be shared on WhatsApp after we confirm.</p>
+      ${WHATSAPP_NUMBER
+        ? `<button class="btn" style="width:100%" onclick="placeOrder()">Place order on WhatsApp</button>`
+        : `<div class="notice"><strong>Ordering opens soon.</strong>
+           Your Bag and address are saved on this phone.</div>`}
+      <p style="margin-top:12px"><button class="btn ghost" style="width:100%"
+        onclick="checkoutStep='address';render()">Back to address</button></p>`;
+  } else {
+    const order = store.get("vs-last-order", {});
+    body = `<div class="empty">
+      <h3>Thank you${addr.name ? ", " + addr.name.split(" ")[0] : ""}</h3>
+      <p>Your order <strong>${order.id || ""}</strong> is ready to send on WhatsApp.</p>
+      <p style="margin-top:12px">Next steps: we confirm your design, fabric and
+        measurements on WhatsApp, share payment details, then start stitching.</p>
+      <p style="margin-top:16px"><button class="btn small" onclick="go('designs')">See more designs</button></p>
+    </div>`;
+  }
+  app.innerHTML = `<div class="wrap page">
+    <h1>Checkout</h1>
+    <div class="checkout-steps">${steps.map((s, i) =>
+      `<span class="${i <= stepIdx ? "on" : ""}">${i + 1}. ${s}</span>`).join("")}</div>
+    ${body}</div>`;
+  const form = document.getElementById("addressForm");
+  if (form) form.addEventListener("submit", e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const err = !data.name.trim() ? "Enter your name"
+      : !/^[6-9]\d{9}$/.test(data.phone.trim()) ? "Enter a 10-digit mobile number"
+      : !/^\d{6}$/.test(data.pincode.trim()) ? "Enter a 6-digit pincode"
+      : !data.address.trim() ? "Enter your full address"
+      : !data.city.trim() ? "Enter your city"
+      : !data.state.trim() ? "Enter your state" : "";
+    if (err) {
+      document.getElementById("addressError").textContent = err;
+      return;
+    }
+    store.set("vs-address", data);
+    store.set("vs-pincode", data.pincode.trim());
+    checkoutStep = "review";
+    render(); window.scrollTo({ top: 0 });
+  });
+}
+function orderMessage(orderId) {
+  const addr = store.get("vs-address", {});
+  const t = bagTotals();
+  const lines = cart.map(c => {
+    const d = byId(c.designId);
+    const profile = measureProfiles().find(p => p.name === c.measurementProfile);
+    const measures = profile
+      ? profile.oldBlouse ? "old blouse"
+        : MEASURE_FIELDS.map(f => `${f[1]} ${profile.values[f[0]] ?? "-"}in`).join(", ")
+      : "not given";
+    return `- ${d.name} (${c.neck || d.neck}, ${sleeveLabel({sleeve: c.sleeve || d.sleeve})})`
+      + `${c.addons?.length ? " + " + c.addons.map(id => ADDONS.find(a => a.id === id)?.name).join(", ") : ""}`
+      + `\n  Fabric: ${c.fabric === "ours" ? "use your fabric" : "I will send my saree fabric (" + (c.sendBy || "courier") + ")"}`
+      + `\n  Measurements (${c.measurementProfile || "none"}): ${measures}`
+      + `\n  ${designLink(d.id)} — ${inr(c.price || d.price)}`;
+  });
+  return encodeURIComponent(
+    `Hello Vidya Singh, I want to place an order.\nOrder ID: ${orderId}\n\n`
+    + lines.join("\n")
+    + `\n\nTotal: ${inr(t.total)}${t.discount ? " (FIRST100 applied)" : ""}`
+    + `\n\nName: ${addr.name}\nMobile: ${addr.phone}`
+    + `\nAddress: ${addr.address}, ${addr.city}, ${addr.state} — ${addr.pincode}`);
+}
+function placeOrder() {
+  const orderId = "VS-" + new Date().toISOString().slice(0, 10).replace(/-/g, "")
+    + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const orders = store.get("vs-orders", []);
+  orders.push({ id: orderId, items: cart, total: bagTotals().total,
+                address: store.get("vs-address", {}), placedAt: Date.now() });
+  store.set("vs-orders", orders);
+  store.set("vs-last-order", { id: orderId });
+  window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${orderMessage(orderId)}`, "_blank");
+  cart = [];
+  store.set("vs-cart", cart); counts();
+  checkoutStep = "done";
+  render(); window.scrollTo({ top: 0 });
+}
+
 // ---- Measurement guide (Step 6) ----
 const MEASURE_FIELDS = [
   ["bust", "Bust", "Around the fullest part of the bust", 24, 60, "band", 38],
@@ -824,7 +989,7 @@ function routeFromHash() {
   const name = parts[0] || "home";
   if (name === "design") return { name, arg: +(parts[1] || 0) || null };
   if (name === "page") return { name, arg: parts[1] || "about" };
-  if (["home", "designs", "videos", "wishlist", "bag", "account", "measure"].includes(name))
+  if (["home", "designs", "videos", "wishlist", "bag", "account", "measure", "checkout"].includes(name))
     return { name, arg: null };
   if (name === "cart") return { name: "bag", arg: null };
   return { name: "home", arg: null };
@@ -841,7 +1006,7 @@ function render() {
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
   ({ home, designs, design: () => design(view.arg), videos: videosPage,
-     page: () => infoPage(view.arg), measure: measurePage,
+     page: () => infoPage(view.arg), measure: measurePage, checkout: checkoutPage,
      wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
 const scrollPositions = {};
