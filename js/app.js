@@ -1,5 +1,4 @@
-// Vidya Singh shop — Phase 1: design, home, catalogue, design page.
-// Cart/wishlist are saved on this device; customise/measurements/checkout come in Phase 2.
+// Vidya Singh shop. Bag and wishlist are saved on this device.
 const app = document.getElementById("app");
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -7,7 +6,7 @@ const store = {
 };
 let wishlist = store.get("vs-wishlist", []);
 let cart = store.get("vs-cart", []);
-let filters = { q:"", cat:"All", neck:"All", sleeve:"All", price:"All", days:"All", sort:"popular" };
+let filters = { q:"", cat:"All", neck:"All", sleeve:"All", price:"All", days:"All", sort:"popular", tag:"" };
 
 const inr = n => "₹" + n.toLocaleString("en-IN");
 const byId = id => DESIGNS.find(d => d.id === id);
@@ -22,9 +21,13 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
 }
 function counts() {
-  document.getElementById("wishCount").textContent = wishlist.length;
-  document.getElementById("cartCount").textContent = cart.length;
+  document.querySelectorAll('[data-count="wish"]').forEach(el => {
+    el.textContent = wishlist.length; el.classList.toggle("zero", !wishlist.length); });
+  document.querySelectorAll('[data-count="bag"]').forEach(el => {
+    el.textContent = cart.length; el.classList.toggle("zero", !cart.length); });
 }
+const sleeveLabel = d => d.sleeve === "Sleeveless" ? "Sleeveless" : d.sleeve + " sleeve";
+const designLink = id => location.origin + location.pathname + "#/design/" + id;
 function toggleWish(id, ev) {
   ev?.stopPropagation();
   wishlist = wishlist.includes(id) ? wishlist.filter(x => x !== id) : [...wishlist, id];
@@ -35,8 +38,8 @@ function toggleWish(id, ev) {
 function addToCart(id, buyNow) {
   cart.push({ designId: id, addedAt: Date.now() });
   store.set("vs-cart", cart); counts();
-  toast(buyNow ? "Added — customise & measurements come in the next step" : "Added to cart 🛒");
-  if (buyNow) go("cart");
+  toast("Added to Bag");
+  if (buyNow) go("bag");
 }
 
 function card(d) {
@@ -44,14 +47,14 @@ function card(d) {
   return `<article class="card" onclick="go('design',${d.id})" tabindex="0" role="button"
       aria-label="${d.name}, ${inr(d.price)}">
     <div class="ph">${badge(d)}
-      <img src="${d.img}" alt="${d.name} sample photo" loading="lazy"
-           style="filter:hue-rotate(${d.hue}deg)">
+      <img src="${d.images[0]}" alt="${d.name} sample photo" loading="lazy">
+      <span class="sample-photo">Sample photo</span>
       <button class="heart" aria-label="Save to wishlist"
         onclick="toggleWish(${d.id},event)">${wished ? "♥" : "♡"}</button>
     </div>
     <div class="info">
       <h3>${d.name}</h3>
-      <p class="meta">${d.cat} · ${d.neck} · ${d.sleeve} sleeve</p>
+      <p class="meta">${d.cat} · ${d.neck} · ${sleeveLabel(d)}</p>
       <div class="row"><span class="price">${inr(d.price)}</span>
         <span class="stars">${stars(d.rating)} (${d.reviews})</span></div>
       <p class="meta">Ready in ${d.days} days</p>
@@ -61,12 +64,13 @@ const grid = list => list.length
   ? `<div class="grid">${list.map(card).join("")}</div>`
   : `<div class="empty"><h3>No design found</h3><p>Try a different search or filter.</p></div>`;
 
-function section(title, list, cat) {
+function section(title, list, tag) {
   return `<section class="wrap"><div class="sec-head"><div><h2>${title}</h2>
     <div class="gold-rule"></div></div>
-    <button onclick="openCat('${cat}')">See all →</button></div>${grid(list)}</section>`;
+    <button onclick="openTag('${tag}')">See all →</button></div>${grid(list)}</section>`;
 }
-function openCat(cat) { filters.cat = cat; go("designs"); }
+function openCat(cat) { filters.cat = cat; filters.tag = ""; go("designs"); }
+function openTag(tag) { filters.tag = tag; filters.cat = "All"; go("designs"); }
 
 function home() {
   const catImg = { "Bridal":"assets/red.jpg", "Designer":"assets/blue.jpg",
@@ -91,9 +95,9 @@ function home() {
       </button>`).join("")}</div>
   </section>
 
-  ${section("Trending now", DESIGNS.filter(d => d.tag === "trending").slice(0, 4), "All")}
-  ${section("New arrivals", DESIGNS.filter(d => d.tag === "new").slice(0, 4), "All")}
-  ${section("Best sellers", DESIGNS.filter(d => d.tag === "bestseller").slice(0, 4), "All")}
+  ${section("Trending now", DESIGNS.filter(d => d.tag === "trending").slice(0, 4), "trending")}
+  ${section("New arrivals", DESIGNS.filter(d => d.tag === "new").slice(0, 4), "new")}
+  ${section("Best sellers", DESIGNS.filter(d => d.tag === "bestseller").slice(0, 4), "bestseller")}
 
   <section class="wrap"><div class="offer">
     <div><h2>First order offer</h2><p>Use this code at checkout and save ₹100.</p></div>
@@ -137,6 +141,7 @@ function home() {
 
 function filtered() {
   let list = DESIGNS.filter(d =>
+    (!filters.tag || d.tag === filters.tag) &&
     (filters.cat === "All" || d.cat === filters.cat) &&
     (filters.neck === "All" || d.neck === filters.neck) &&
     (filters.sleeve === "All" || d.sleeve === filters.sleeve) &&
@@ -157,12 +162,13 @@ function designs() {
   const necks = ["All", ...new Set(DESIGNS.map(d => d.neck))];
   const sleeves = ["All", ...new Set(DESIGNS.map(d => d.sleeve))];
   app.innerHTML = `<div class="wrap">
-    <section style="padding-top:26px"><h1 style="font-size:38px;color:var(--pink)">All designs</h1>
-    <p class="muted">Sample catalogue — photos and prices will be replaced with real ones.</p></section>
+    <section style="padding-top:26px"><h1 style="font-size:38px;color:var(--pink)">${filters.tag ? {trending:"Trending now",new:"New arrivals",bestseller:"Best sellers"}[filters.tag] : "All designs"}</h1>
+    <p class="muted">Sample catalogue — photos and prices will be replaced with real ones.</p>
+    ${filters.tag ? `<p style="margin-top:10px"><button class="chip on" onclick="filters.tag='';render()">${filters.tag} ✕</button></p>` : ""}</section>
     <div class="tools">
       <div class="chips">${CATEGORIES.map(c =>
         `<button class="chip ${filters.cat === c ? "on" : ""}"
-          onclick="filters.cat='${c}';render()">${c}</button>`).join("")}</div>
+          onclick="filters.cat='${c}';filters.tag='';render()">${c}</button>`).join("")}</div>
       <div class="row">
         <input type="search" placeholder="Search design, neck, sleeve…" value="${filters.q}"
           oninput="filters.q=this.value;document.getElementById('results').innerHTML=grid(filtered())"
@@ -193,18 +199,17 @@ function designs() {
 let galleryIdx = 0;
 function design(id) {
   const d = byId(id); if (!d) return go("designs");
-  const photos = [d.img, "assets/blue.jpg", "assets/green.jpg", "assets/red.jpg"]
-    .filter((v, i, a) => a.indexOf(v) === i);
+  const photos = d.images;
   const wished = wishlist.includes(d.id);
   const similar = DESIGNS.filter(x => x.cat === d.cat && x.id !== d.id).slice(0, 4);
   const shareText = encodeURIComponent(
-    `See this blouse design: ${d.name} — ${inr(d.price)} at Vidya Singh`);
+    `See this blouse design: ${d.name} — ${inr(d.price)} at Vidya Singh\n${designLink(d.id)}`);
   app.innerHTML = `<div class="wrap"><div class="detail">
     <div class="gallery">
       <div class="main" id="mainPhoto" onclick="this.classList.toggle('zoomed')"
            title="Tap to zoom">
-        <img src="${photos[galleryIdx]}" alt="${d.name} sample photo"
-             style="filter:hue-rotate(${galleryIdx === 0 ? d.hue : 0}deg)"></div>
+        <img src="${photos[galleryIdx]}" alt="${d.name} sample photo">
+        <span class="sample-photo">Sample photo</span></div>
       <p class="muted" style="margin-top:8px">Tap photo to zoom · Sample photos</p>
       <div class="thumbs">${photos.map((p, i) => `
         <button class="${i === galleryIdx ? "on" : ""}" onclick="galleryIdx=${i};render()"
@@ -219,7 +224,7 @@ function design(id) {
          Express available for ₹200 extra.</p>
       <ul class="spec-list">
         <li><strong>Neck:</strong> ${d.neck} (you can change it in the next step)</li>
-        <li><strong>Sleeve:</strong> ${d.sleeve}</li>
+        <li><strong>Sleeve:</strong> ${sleeveLabel(d)}</li>
         <li><strong>Fabric:</strong> your saree fabric, or choose ours at checkout</li>
         <li><strong>Fitting:</strong> stitched to your measurements; free alteration within 7 days</li>
       </ul>
@@ -227,15 +232,15 @@ function design(id) {
       <div>${ADDONS.map(a => `<div class="addon"><span>${a.name}</span>
         <strong>+ ${inr(a.price)}</strong></div>`).join("")}</div>
       <div class="actions">
-        <button class="btn ghost" onclick="addToCart(${d.id},false)">Add to cart</button>
+        <button class="btn ghost" onclick="addToCart(${d.id},false)">Add to Bag</button>
         <button class="btn" onclick="addToCart(${d.id},true)">Buy now</button>
         <button class="icon-btn" aria-label="Save to wishlist"
           onclick="toggleWish(${d.id},event)">${wished ? "♥" : "♡"}</button>
         <a class="icon-btn" aria-label="Share on WhatsApp" target="_blank" rel="noopener"
            href="https://wa.me/?text=${shareText}">↗</a>
       </div>
-      <p class="muted">Next step after this: customise the neck, sleeve and more,
-         then give your measurements. (Coming in Phase 2.)</p>
+      <p class="muted">After adding to Bag, we confirm the neck, sleeve, fabric and
+         your measurements with you on WhatsApp.</p>
     </div>
   </div>
   <section><div class="sec-head"><div><h2>Customer photos</h2><div class="gold-rule"></div></div></div>
@@ -245,7 +250,7 @@ function design(id) {
         <p class="stars">${"★".repeat(r.stars)}</p><p>${r.text}</p>
         <p class="muted"><strong>${r.name}</strong></p></article>`).join("")}</div>
   </section>
-  ${similar.length ? section("Similar designs", similar, d.cat) : ""}
+  ${similar.length ? section("Similar designs", similar, "") : ""}
   </div>`;
 }
 
@@ -259,17 +264,17 @@ function simpleList(title, items, emptyText, action) {
 function wishlistPage() {
   simpleList("Your wishlist", wishlist.map(byId).filter(Boolean),
     "Nothing saved yet", d => `
-    <div class="list-item"><img src="${d.img}" alt="" style="filter:hue-rotate(${d.hue}deg)">
+    <div class="list-item"><img src="${d.images[0]}" alt="${d.name} sample photo">
       <div class="grow"><strong>${d.name}</strong><br>
       <span class="price">${inr(d.price)}</span> <span class="muted">· ${d.days} days</span></div>
       <button class="link-btn" onclick="go('design',${d.id})">View</button>
       <button class="link-btn" onclick="toggleWish(${d.id},event)">Remove</button></div>`);
 }
-function cartPage() {
+function bagPage() {
   const total = cart.reduce((s, c) => s + (byId(c.designId)?.price || 0), 0);
-  simpleList("Your cart", cart, "Your cart is empty", (c, i) => {
+  simpleList("Your Bag", cart, "Your Bag is empty", (c, i) => {
     const d = byId(c.designId); if (!d) return "";
-    return `<div class="list-item"><img src="${d.img}" alt="" style="filter:hue-rotate(${d.hue}deg)">
+    return `<div class="list-item"><img src="${d.images[0]}" alt="${d.name} sample photo">
       <div class="grow"><strong>${d.name}</strong><br>
       <span class="price">${inr(d.price)}</span>
       <span class="muted">· customise & measurements in next step</span></div>
@@ -278,31 +283,46 @@ function cartPage() {
   if (cart.length) app.innerHTML += `<div class="wrap page">
     <p style="font-size:20px">Total so far: <strong class="price">${inr(total)}</strong>
     <span class="muted">(add-ons and delivery added at checkout)</span></p>
-    <div class="notice"><strong>Phase 2 is next:</strong> customise, measurements and checkout
-    will be added here. Your cart is saved on this phone.</div></div>`;
+    <div class="notice">Your Bag is saved on this phone. We confirm customisation,
+    measurements and payment with you on WhatsApp.</div></div>`;
 }
 function accountPage() {
   app.innerHTML = `<div class="wrap page"><h1>Your account</h1>
-    <div class="notice"><strong>Coming in Phase 3:</strong> log in with mobile OTP, Google or email;
-    saved addresses and measurements; order history and tracking.</div>
+    <div class="notice">Your Bag and wishlist are saved on this phone.
+    For help with an order, message us on Instagram or YouTube.</div>
     <p><button class="btn small" onclick="go('designs')">See designs</button></p></div>`;
 }
 
-const _q = new URLSearchParams(location.search);
-let view = { name: _q.get("view") || "home", arg: +(_q.get("id") || 0) || null };
+function routeFromHash() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const name = parts[0] || "home";
+  if (name === "design") return { name, arg: +(parts[1] || 0) || null };
+  if (["home", "designs", "wishlist", "bag", "account"].includes(name))
+    return { name, arg: null };
+  if (name === "cart") return { name: "bag", arg: null };
+  return { name: "home", arg: null };
+}
+let view = routeFromHash();
 function go(name, arg = null) {
-  view = { name, arg };
-  if (name === "design") galleryIdx = 0;
-  render();
-  window.scrollTo({ top: 0 });
+  const hash = name === "design" ? "#/design/" + arg : "#/" + name;
+  if (location.hash === hash) { view = { name, arg }; render(); window.scrollTo({ top: 0 }); }
+  else location.hash = hash;
 }
 function render() {
   counts();
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
   ({ home, designs, design: () => design(view.arg), wishlist: wishlistPage,
-     cart: cartPage, account: accountPage })[view.name]();
+     bag: bagPage, account: accountPage })[view.name]();
 }
+window.addEventListener("hashchange", () => {
+  view = routeFromHash();
+  if (view.name === "design") galleryIdx = 0;
+  render();
+  window.scrollTo({ top: 0 });
+});
 document.querySelectorAll("[data-go]").forEach(b =>
   b.addEventListener("click", () => go(b.dataset.go)));
+if (!location.hash) history.replaceState(null, "", "#/home");
+view = routeFromHash();
 render();
