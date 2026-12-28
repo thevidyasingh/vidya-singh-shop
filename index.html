@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vidya Singh — Custom Blouse Stitching</title>
+<meta name="description" content="Order a custom stitched blouse online. Choose a design, give your measurements, and get it stitched to your size.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="brand" data-go="home" aria-label="Vidya Singh home">
+    <span class="brand-mark">V</span>
+    <span class="brand-text">Vidya Singh<small>Custom Blouse Stitching</small></span>
+  </button>
+  <nav class="topnav" aria-label="Main">
+    <button data-go="home">Home</button>
+    <button data-go="designs">Designs</button>
+    <button data-go="wishlist">Wishlist <span class="count" id="wishCount">0</span></button>
+    <button data-go="cart">Cart <span class="count" id="cartCount">0</span></button>
+  </nav>
+</header>
+
+<main id="app" aria-live="polite"></main>
+
+<footer class="footer">
+  <p><strong>Vidya Singh</strong> · Custom blouse stitching · Prayagraj, delivery across India</p>
+  <p class="muted">Demo shop — sample designs, photos and prices. WhatsApp number coming soon.</p>
+  <p><a href="https://www.instagram.com/thevidyasingh" target="_blank" rel="noopener">Instagram</a> ·
+     <a href="https://www.youtube.com/@thevidyasingh" target="_blank" rel="noopener">YouTube</a> ·
+     <a href="https://thevidyasingh.netlify.app" target="_blank" rel="noopener">All links</a></p>
+</footer>
+
+<nav class="bottombar" aria-label="Mobile">
+  <button data-go="home"><span>⌂</span>Home</button>
+  <button data-go="designs"><span>✂</span>Designs</button>
+  <button data-go="wishlist"><span>♡</span>Wishlist</button>
+  <button data-go="cart"><span>🛒</span>Cart</button>
+  <button data-go="account"><span>◉</span>Account</button>
+</nav>
+
+<div id="toast" role="status"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
