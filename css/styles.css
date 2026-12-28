@@ -411,3 +411,26 @@ body.product{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
   .sticky-bag-bar{left:auto;right:24px;bottom:24px;border:1px solid var(--line);
     border-radius:12px;box-shadow:0 4px 16px rgba(35,28,31,.15)}
 }
+
+/* measurements (Step 6) */
+.tape-progress{height:18px;border:1.5px solid var(--zari);border-radius:4px;
+  background:repeating-linear-gradient(90deg,var(--white) 0 9px,var(--line) 9px 10px);
+  overflow:hidden;margin-bottom:12px}
+.tape-fill{height:100%;background:repeating-linear-gradient(90deg,var(--rani) 0 8px,var(--rani-pressed) 8px 10px);
+  transition:width .25s ease}
+.measure-page h1{font-size:24px}
+.measure-svg{width:180px;max-width:60vw;margin:16px auto;display:block;color:var(--rani)}
+.unit-toggle{display:flex;gap:8px;margin:16px 0}
+.measure-input{display:flex;align-items:center;gap:12px;justify-content:center;margin:16px 0}
+.measure-input button{width:56px;height:56px;border-radius:50%;
+  border:1.5px solid var(--rani);background:var(--white);color:var(--rani);
+  font-size:24px;font-weight:800}
+.measure-input input{width:120px;font-family:inherit;font-size:32px;font-weight:800;
+  text-align:center;padding:8px;border:1.5px solid var(--line);border-radius:12px}
+.measure-warn{background:var(--blush);border:1px dashed var(--rani);
+  border-radius:8px;padding:12px;margin:12px 0}
+.measure-nav{display:flex;gap:12px;margin-top:24px}
+.measure-nav .btn{flex:1}
+.profile-name{display:block;margin-top:20px;font-weight:700}
+.profile-name input{display:block;width:100%;font-family:inherit;font-size:16px;
+  padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-top:8px;min-height:48px}
