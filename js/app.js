@@ -74,10 +74,11 @@ const grid = list => list.length
   ? `<div class="grid">${list.map(card).join("")}</div>`
   : `<div class="empty"><h3>No design found</h3><p>Try a different search or filter.</p></div>`;
 
-function section(title, list, tag) {
+function section(title, list, tag, cat) {
+  const action = cat ? `openCat('${cat}')` : `openTag('${tag}')`;
   return `<section class="wrap"><div class="sec-head"><div><h2>${title}</h2>
     <div class="gold-rule"></div></div>
-    <button onclick="openTag('${tag}')">See all →</button></div>${grid(list)}</section>`;
+    <button onclick="${action}">See all →</button></div>${grid(list)}</section>`;
 }
 function openCat(cat) { filters.cat = cat; filters.tag = ""; go("designs"); }
 function openTag(tag) { filters.tag = tag; filters.cat = "All"; go("designs"); }
@@ -109,10 +110,10 @@ function home() {
   ${section("New arrivals", DESIGNS.filter(d => d.tag === "new").slice(0, 4), "new")}
   ${section("Best sellers", DESIGNS.filter(d => d.tag === "bestseller").slice(0, 4), "bestseller")}
 
-  <section class="wrap"><div class="offer">
-    <div><h2>First order offer</h2><p>Use this code at checkout and save ₹100.</p></div>
+  ${WHATSAPP_NUMBER ? `<section class="wrap"><div class="offer">
+    <div><h2>First order offer</h2><p>Use this code when you order and save ₹100.</p></div>
     <span class="code">FIRST100</span></div>
-  </section>
+  </section>` : ""}
 
   <section class="wrap"><div class="sec-head"><div><h2>How it works</h2>
     <div class="gold-rule"></div></div></div>
@@ -143,7 +144,7 @@ function home() {
 
   <section class="wrap"><div class="notice">
     <h3>Need help choosing?</h3>
-    <p>WhatsApp help is coming soon. Till then, see our work on
+    <p>Ordering opens soon. Till then, see our work on
     <a href="https://www.instagram.com/thevidyasingh" target="_blank" rel="noopener">Instagram</a>
     and <a href="https://www.youtube.com/@thevidyasingh" target="_blank" rel="noopener">YouTube</a>.</p>
   </div></section>`;
@@ -221,9 +222,9 @@ function design(id) {
         <img src="${photos[galleryIdx]}" alt="${d.name} sample photo">
         <span class="sample-photo">Sample photo</span></div>
       <p class="muted" style="margin-top:8px">Tap photo to zoom · Sample photos</p>
-      <div class="thumbs">${photos.map((p, i) => `
+      ${photos.length > 1 ? `<div class="thumbs">${photos.map((p, i) => `
         <button class="${i === galleryIdx ? "on" : ""}" onclick="galleryIdx=${i};render()"
-          aria-label="Photo ${i + 1}"><img src="${p}" alt=""></button>`).join("")}</div>
+          aria-label="Photo ${i + 1}"><img src="${p}" alt=""></button>`).join("")}</div>` : ""}
     </div>
     <div>
       <p class="muted">${d.cat}</p>
@@ -233,9 +234,9 @@ function design(id) {
       <p>Order today, get it by <strong>${deliveryDate(d.days)}</strong> (${d.days} days).
          Express available for ₹200 extra.</p>
       <ul class="spec-list">
-        <li><strong>Neck:</strong> ${d.neck} (you can change it in the next step)</li>
+        <li><strong>Neck:</strong> ${d.neck}</li>
         <li><strong>Sleeve:</strong> ${sleeveLabel(d)}</li>
-        <li><strong>Fabric:</strong> your saree fabric, or choose ours at checkout</li>
+        <li><strong>Fabric:</strong> your saree fabric, or choose ours</li>
         <li><strong>Fitting:</strong> stitched to your measurements; free alteration within 7 days</li>
       </ul>
       <h3 style="font-size:22px">Add-ons</h3>
@@ -249,8 +250,7 @@ function design(id) {
         <a class="icon-btn" aria-label="Share on WhatsApp" target="_blank" rel="noopener"
            href="https://wa.me/?text=${shareText}">${ICON.share}</a>
       </div>
-      <p class="muted">After adding to Bag, we confirm the neck, sleeve, fabric and
-         your measurements with you on WhatsApp.</p>
+      ${WHATSAPP_NUMBER ? "" : `<p class="muted">Ordering opens soon.</p>`}
     </div>
   </div>
   <section><div class="sec-head"><div><h2>Customer photos</h2><div class="gold-rule"></div></div></div>
@@ -260,7 +260,7 @@ function design(id) {
         <p class="stars">${ICON.star.repeat(r.stars)}</p><p>${r.text}</p>
         <p class="muted"><strong>${r.name}</strong></p></article>`).join("")}</div>
   </section>
-  ${similar.length ? section("Similar designs", similar, "") : ""}
+  ${similar.length ? section("Similar designs", similar, "", d.cat) : ""}
   </div>`;
 }
 
@@ -280,6 +280,12 @@ function wishlistPage() {
       <button class="link-btn" onclick="go('design',${d.id})">View</button>
       <button class="link-btn" onclick="toggleWish(${d.id},event)">Remove</button></div>`);
 }
+function bagOrderText(total) {
+  const lines = cart.map(c => byId(c.designId)).filter(Boolean)
+    .map(d => `- ${d.name} — ${inr(d.price)}\n  ${designLink(d.id)}`);
+  return encodeURIComponent(
+    `Hello Vidya Singh, I want to order:\n${lines.join("\n")}\nTotal: ${inr(total)}`);
+}
 function bagPage() {
   const total = cart.reduce((s, c) => s + (byId(c.designId)?.price || 0), 0);
   simpleList("Your Bag", cart, "Your Bag is empty", (c, i) => {
@@ -287,14 +293,18 @@ function bagPage() {
     return `<div class="list-item"><img src="${d.images[0]}" alt="${d.name} sample photo">
       <div class="grow"><strong>${d.name}</strong><br>
       <span class="price">${inr(d.price)}</span>
-      <span class="muted">· customise & measurements in next step</span></div>
+      </div>
       <button class="link-btn" onclick="cart.splice(${i},1);store.set('vs-cart',cart);counts();render()">Remove</button></div>`;
   });
   if (cart.length) app.innerHTML += `<div class="wrap page">
     <p style="font-size:20px">Total so far: <strong class="price">${inr(total)}</strong>
-    <span class="muted">(add-ons and delivery added at checkout)</span></p>
-    <div class="notice">Your Bag is saved on this phone. We confirm customisation,
-    measurements and payment with you on WhatsApp.</div></div>`;
+    <span class="muted">(add-ons and delivery extra)</span></p>
+    ${WHATSAPP_NUMBER
+      ? `<p style="margin-top:16px"><a class="btn" target="_blank" rel="noopener"
+           href="https://wa.me/${WHATSAPP_NUMBER}?text=${bagOrderText(total)}">Order on WhatsApp</a></p>`
+      : `<div class="notice"><strong>Ordering opens soon.</strong>
+         Your Bag is saved on this phone.</div>`}
+    </div>`;
 }
 function videosPage() {
   app.innerHTML = `<div class="wrap page"><h1>Videos</h1>
@@ -332,14 +342,24 @@ function render() {
   ({ home, designs, design: () => design(view.arg), videos: videosPage,
      wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
+const scrollPositions = {};
+window.addEventListener("scroll", () => {
+  scrollPositions[location.hash || "#/home"] = window.scrollY;
+}, { passive: true });
 window.addEventListener("hashchange", () => {
   view = routeFromHash();
   if (view.name === "design") galleryIdx = 0;
   render();
-  window.scrollTo({ top: 0 });
+  const saved = scrollPositions[location.hash];
+  window.scrollTo({ top: view.name === "design" ? 0 : (saved || 0) });
 });
 document.querySelectorAll("[data-go]").forEach(b =>
-  b.addEventListener("click", () => go(b.dataset.go)));
+  b.addEventListener("click", () => {
+    if (b.dataset.go === "designs")
+      filters = { q:"", cat:"All", neck:"All", sleeve:"All",
+                  price:"All", days:"All", sort:"popular", tag:"" };
+    go(b.dataset.go);
+  }));
 if (!location.hash) history.replaceState(null, "", "#/home");
 view = routeFromHash();
 render();
