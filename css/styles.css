@@ -469,3 +469,19 @@ body.product{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .account-row .grow{flex:1}
 .faq-search{width:100%;font-family:inherit;font-size:16px;padding:12px;
   border:1.5px solid var(--line);border-radius:12px;margin-bottom:16px;min-height:48px}
+
+/* motion and polish (Step 9) */
+@keyframes heartPop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.heart.on svg{animation:heartPop .2s ease}
+@keyframes badgeBounce{0%{transform:scale(1)}35%{transform:scale(1.45)}70%{transform:scale(.9)}100%{transform:scale(1)}}
+.count.bounce{animation:badgeBounce .45s ease}
+@keyframes pageIn{from{opacity:0}to{opacity:1}}
+.page-in{animation:pageIn .15s ease}
+.sheet{transition:transform .25s ease}
+.btn,.chip,.tab,.icon-btn,.heart,.link-btn{min-height:44px}
+.chip{display:inline-flex;align-items:center}
+img{max-width:100%}
+@media (prefers-reduced-motion:reduce){
+  .heart.on svg,.count.bounce,.page-in{animation:none}
+  .sheet{transition:none}
+}
