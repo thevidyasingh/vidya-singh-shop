@@ -1,5 +1,13 @@
 // Vidya Singh shop. Bag and wishlist are saved on this device.
 const app = document.getElementById("app");
+// Fill in the shop WhatsApp number (country code + number, digits only).
+// While empty, the floating WhatsApp button stays hidden.
+const WHATSAPP_NUMBER = "";
+const ICON = {
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2.5 14.9 8.6l6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9Z"/></svg>',
+};
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
@@ -12,8 +20,10 @@ const inr = n => "₹" + n.toLocaleString("en-IN");
 const byId = id => DESIGNS.find(d => d.id === id);
 const deliveryDate = days => new Date(Date.now() + days * 864e5)
   .toLocaleDateString("en-IN", { weekday:"short", day:"numeric", month:"short" });
-const stars = r => "★ " + r.toFixed(1);
-const badge = d => d.tag ? `<span class="badge">${d.tag === "new" ? "New" : d.tag}</span>` : "";
+const stars = r => ICON.star + r.toFixed(1);
+const badge = d => d.cat === "Bridal"
+  ? `<span class="badge bridal">Bridal</span>`
+  : d.tag ? `<span class="badge">${{new:"New",trending:"Trending",bestseller:"Bestseller"}[d.tag]}</span>` : "";
 
 function toast(msg) {
   const t = document.getElementById("toast");
@@ -32,7 +42,7 @@ function toggleWish(id, ev) {
   ev?.stopPropagation();
   wishlist = wishlist.includes(id) ? wishlist.filter(x => x !== id) : [...wishlist, id];
   store.set("vs-wishlist", wishlist); counts();
-  toast(wishlist.includes(id) ? "Saved to wishlist ♡" : "Removed from wishlist");
+  toast(wishlist.includes(id) ? "Saved to wishlist" : "Removed from wishlist");
   render();
 }
 function addToCart(id, buyNow) {
@@ -49,15 +59,15 @@ function card(d) {
     <div class="ph">${badge(d)}
       <img src="${d.images[0]}" alt="${d.name} sample photo" loading="lazy">
       <span class="sample-photo">Sample photo</span>
-      <button class="heart" aria-label="Save to wishlist"
-        onclick="toggleWish(${d.id},event)">${wished ? "♥" : "♡"}</button>
+      <button class="heart ${wished ? "on" : ""}" aria-label="Save to wishlist"
+        onclick="toggleWish(${d.id},event)">${ICON.heart}</button>
     </div>
     <div class="info">
       <h3>${d.name}</h3>
       <p class="meta">${d.cat} · ${d.neck} · ${sleeveLabel(d)}</p>
       <div class="row"><span class="price">${inr(d.price)}</span>
         <span class="stars">${stars(d.rating)} (${d.reviews})</span></div>
-      <p class="meta">Ready in ${d.days} days</p>
+      <p class="ready">Ready in ${d.days} days</p>
     </div></article>`;
 }
 const grid = list => list.length
@@ -121,7 +131,7 @@ function home() {
     <div class="reviews">${SAMPLE_REVIEWS.map(r => `
       <article class="review"><img src="${r.img}" alt="Customer blouse sample photo">
         <span class="sample-tag">Sample review</span>
-        <p class="stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</p>
+        <p class="stars">${ICON.star.repeat(r.stars)}</p>
         <p>${r.text}</p><p class="muted"><strong>${r.name}</strong></p></article>`).join("")}
     </div>
   </section>
@@ -234,10 +244,10 @@ function design(id) {
       <div class="actions">
         <button class="btn ghost" onclick="addToCart(${d.id},false)">Add to Bag</button>
         <button class="btn" onclick="addToCart(${d.id},true)">Buy now</button>
-        <button class="icon-btn" aria-label="Save to wishlist"
-          onclick="toggleWish(${d.id},event)">${wished ? "♥" : "♡"}</button>
+        <button class="icon-btn ${wished ? "on" : ""}" aria-label="Save to wishlist"
+          onclick="toggleWish(${d.id},event)">${ICON.heart}</button>
         <a class="icon-btn" aria-label="Share on WhatsApp" target="_blank" rel="noopener"
-           href="https://wa.me/?text=${shareText}">↗</a>
+           href="https://wa.me/?text=${shareText}">${ICON.share}</a>
       </div>
       <p class="muted">After adding to Bag, we confirm the neck, sleeve, fabric and
          your measurements with you on WhatsApp.</p>
@@ -247,7 +257,7 @@ function design(id) {
     <div class="reviews">${SAMPLE_REVIEWS.map(r => `
       <article class="review"><img src="${r.img}" alt="Customer sample photo">
         <span class="sample-tag">Sample review</span>
-        <p class="stars">${"★".repeat(r.stars)}</p><p>${r.text}</p>
+        <p class="stars">${ICON.star.repeat(r.stars)}</p><p>${r.text}</p>
         <p class="muted"><strong>${r.name}</strong></p></article>`).join("")}</div>
   </section>
   ${similar.length ? section("Similar designs", similar, "") : ""}
@@ -286,6 +296,13 @@ function bagPage() {
     <div class="notice">Your Bag is saved on this phone. We confirm customisation,
     measurements and payment with you on WhatsApp.</div></div>`;
 }
+function videosPage() {
+  app.innerHTML = `<div class="wrap page"><h1>Videos</h1>
+    <p class="muted">Watch our blouse designs and stitching videos on YouTube.
+    Short design videos will appear here soon.</p>
+    <p style="margin-top:16px"><a class="btn" target="_blank" rel="noopener"
+      href="https://www.youtube.com/@thevidyasingh">Open YouTube channel</a></p></div>`;
+}
 function accountPage() {
   app.innerHTML = `<div class="wrap page"><h1>Your account</h1>
     <div class="notice">Your Bag and wishlist are saved on this phone.
@@ -297,7 +314,7 @@ function routeFromHash() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const name = parts[0] || "home";
   if (name === "design") return { name, arg: +(parts[1] || 0) || null };
-  if (["home", "designs", "wishlist", "bag", "account"].includes(name))
+  if (["home", "designs", "videos", "wishlist", "bag", "account"].includes(name))
     return { name, arg: null };
   if (name === "cart") return { name: "bag", arg: null };
   return { name: "home", arg: null };
@@ -312,8 +329,8 @@ function render() {
   counts();
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
-  ({ home, designs, design: () => design(view.arg), wishlist: wishlistPage,
-     bag: bagPage, account: accountPage })[view.name]();
+  ({ home, designs, design: () => design(view.arg), videos: videosPage,
+     wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
 window.addEventListener("hashchange", () => {
   view = routeFromHash();
@@ -326,3 +343,75 @@ document.querySelectorAll("[data-go]").forEach(b =>
 if (!location.hash) history.replaceState(null, "", "#/home");
 view = routeFromHash();
 render();
+
+// ---- App shell: search, top-bar hide/show, WhatsApp float, PWA ----
+const searchOverlay = document.getElementById("searchOverlay");
+const searchInput = document.getElementById("searchInput");
+const searchBody = document.getElementById("searchBody");
+const POPULAR_SEARCHES = ["Bridal", "Boat neck", "Aari work"];
+function recentSearches() { return store.get("vs-recent-searches", []); }
+function saveRecent(q) {
+  if (!q.trim()) return;
+  store.set("vs-recent-searches",
+    [q.trim(), ...recentSearches().filter(x => x !== q.trim())].slice(0, 6));
+}
+function searchHome() {
+  const recent = recentSearches();
+  searchBody.innerHTML = `
+    ${recent.length ? `<h3>Recent searches</h3>${recent.map(q => `
+      <div class="recent-row"><button onclick="runSearch('${q.replace(/'/g, "")}')">${q}</button></div>`).join("")}
+      <div class="recent-row"><span></span>
+        <button class="clear" onclick="store.set('vs-recent-searches',[]);searchHome()">Clear all</button></div>` : ""}
+    <h3>Popular searches</h3>
+    <div class="chips">${POPULAR_SEARCHES.map(q =>
+      `<button class="chip" onclick="runSearch('${q}')">${q}</button>`).join("")}</div>`;
+}
+function searchSuggest(q) {
+  const hits = DESIGNS.filter(d =>
+    (d.name + " " + d.cat + " " + d.neck + " " + d.sleeve)
+      .toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  searchBody.innerHTML = hits.length ? hits.map(d => `
+    <button class="suggest" onclick="closeSearch();go('design',${d.id})">
+      <img src="${d.images[0]}" alt="${d.name} sample photo">
+      <span class="grow"><strong>${d.name}</strong><br>
+      <span class="muted">${d.cat} · ${d.neck}</span></span>
+      <span class="price">${inr(d.price)}</span></button>`).join("")
+    : `<div class="empty"><h3>No design found</h3><p>Try "Bridal" or "Boat neck".</p></div>`;
+}
+function runSearch(q) {
+  saveRecent(q);
+  filters.q = q; filters.cat = "All"; filters.tag = "";
+  closeSearch(); go("designs");
+}
+function openSearch() {
+  searchOverlay.hidden = false;
+  searchInput.value = ""; searchHome();
+  setTimeout(() => searchInput.focus(), 50);
+}
+function closeSearch() { searchOverlay.hidden = true; }
+document.getElementById("openSearch").addEventListener("click", openSearch);
+document.getElementById("closeSearch").addEventListener("click", closeSearch);
+searchInput.addEventListener("input", () =>
+  searchInput.value.trim() ? searchSuggest(searchInput.value.trim()) : searchHome());
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && searchInput.value.trim()) runSearch(searchInput.value.trim());
+  if (e.key === "Escape") closeSearch();
+});
+
+let lastScrollY = window.scrollY;
+window.addEventListener("scroll", () => {
+  const y = window.scrollY;
+  const bar = document.getElementById("topbar");
+  if (y > 120 && y > lastScrollY + 4) bar.classList.add("hide");
+  else if (y < lastScrollY - 4 || y <= 120) bar.classList.remove("hide");
+  lastScrollY = y;
+}, { passive: true });
+
+if (WHATSAPP_NUMBER) {
+  const wa = document.getElementById("waFloat");
+  wa.href = "https://wa.me/" + WHATSAPP_NUMBER;
+  wa.hidden = false;
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
