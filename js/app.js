@@ -582,15 +582,6 @@ function simpleList(title, items, emptyText, action) {
          <p><button class="btn small" onclick="go('designs')">See designs</button></p></div>`}
   </div>`;
 }
-function wishlistPage() {
-  simpleList("Your wishlist", wishlist.map(byId).filter(Boolean),
-    "Nothing saved yet", d => `
-    <div class="list-item"><img src="${d.images[0]}" alt="${d.name} sample photo">
-      <div class="grow"><strong>${d.name}</strong><br>
-      <span class="price">${inr(d.price)}</span> <span class="muted">· ${d.days} days</span></div>
-      <button class="link-btn" onclick="go('design',${d.id})">View</button>
-      <button class="link-btn" onclick="toggleWish(${d.id},event)">Remove</button></div>`);
-}
 // ---- Bag and checkout (Step 7) ----
 // Pickup/delivery charge in rupees — set when LILA confirms it.
 const DELIVERY_CHARGE = null;
@@ -782,6 +773,125 @@ function placeOrder() {
   render(); window.scrollTo({ top: 0 });
 }
 
+// ---- Wishlist, account, help (Step 8) ----
+function wishlistPage() {
+  const items = wishlist.map(byId).filter(Boolean);
+  app.innerHTML = `<div class="wrap">
+    <section style="padding-top:16px">
+      <h1 class="listing-title">Your wishlist</h1>
+      <p class="muted">${items.length} design${items.length === 1 ? "" : "s"} saved</p>
+    </section>
+    ${items.length ? `<div class="grid">${items.map(d => `
+      <article class="card">
+        <div class="ph" onclick="go('design',${d.id})">
+          ${badge(d)}
+          <img src="${d.images[0]}" alt="${d.name} sample photo" loading="lazy">
+          <span class="sample-photo">Sample photo</span>
+          <button class="heart on" aria-label="Remove from wishlist"
+            onclick="toggleWish(${d.id},event)">${ICON.heart}</button>
+        </div>
+        <div class="info">
+          <h3>${d.name}</h3>
+          <p class="meta">${d.neck} · ${sleeveLabel(d)}</p>
+          <div class="row"><span class="price">${inr(d.price)}</span></div>
+          <p class="ready">Ready in ${d.days} days</p>
+          <button class="btn small" style="width:100%;margin-top:8px"
+            onclick="moveToBag(${d.id})">Move to Bag</button>
+        </div>
+      </article>`).join("")}</div>`
+    : `<div class="empty"><h3>Nothing saved yet</h3>
+       <p>Tap the heart on a design to save it here.</p>
+       <p style="margin-top:12px"><button class="btn small" onclick="go('designs')">See designs</button></p></div>`}
+  </div>`;
+}
+function moveToBag(id) {
+  const d = byId(id);
+  cart.push({ designId: id, neck: d.neck, sleeve: d.sleeve, addons: [],
+    fabric: "send", sendBy: "courier", price: d.price,
+    measurementProfile: store.get("vs-measure-selected", ""), addedAt: Date.now() });
+  wishlist = wishlist.filter(x => x !== id);
+  store.set("vs-cart", cart); store.set("vs-wishlist", wishlist);
+  counts(); toast("Moved to Bag"); render();
+}
+function accountRow(label, sub, action) {
+  return `<button class="account-row" onclick="${action}">
+    <span class="grow"><strong>${label}</strong><br><span class="muted">${sub}</span></span>
+    <span aria-hidden="true">›</span></button>`;
+}
+function accountPage() {
+  const orders = store.get("vs-orders", []);
+  const profiles = measureProfiles();
+  const addr = store.get("vs-address", null);
+  app.innerHTML = `<div class="wrap page">
+    <h1>Your account</h1>
+    <p class="muted">Saved on this phone. No login needed yet.</p>
+    <div style="margin-top:16px">
+      ${accountRow("My orders", orders.length ? orders.length + " order(s) on this phone" : "No orders yet", "go('orders')")}
+      ${accountRow("My measurements", profiles.length ? profiles.map(p => p.name).join(", ") : "No profile saved yet", "measureState=null;go('measure')")}
+      ${accountRow("My addresses", addr ? addr.city + " — " + addr.pincode : "No address saved yet", "go('addresses')")}
+      ${accountRow("Help", "WhatsApp, how to measure, common questions", "go('help')")}
+      ${accountRow("Policies", "Shipping, returns, privacy and terms", "go('page','shipping')")}
+    </div>
+  </div>`;
+}
+function ordersPage() {
+  const orders = store.get("vs-orders", []).slice().reverse();
+  app.innerHTML = `<div class="wrap page"><h1>My orders</h1>
+    ${orders.length ? orders.map(o => `
+      <div class="list-item"><div class="grow">
+        <strong>${o.id}</strong><br>
+        <span class="muted">${new Date(o.placedAt).toLocaleDateString("en-IN",
+          { day:"numeric", month:"short", year:"numeric" })} ·
+          ${o.items.length} item(s)</span></div>
+        <span class="price">${inr(o.total)}</span></div>`).join("")
+    : `<div class="empty"><h3>No orders yet</h3>
+       <p>Your orders on this phone will appear here.</p>
+       <p style="margin-top:12px"><button class="btn small" onclick="go('designs')">See designs</button></p></div>`}
+  </div>`;
+}
+function addressesPage() {
+  const addr = store.get("vs-address", null);
+  app.innerHTML = `<div class="wrap page"><h1>My addresses</h1>
+    ${addr ? `<div class="notice"><strong>${addr.name}</strong><br>
+      ${addr.address}, ${addr.city}, ${addr.state} — ${addr.pincode}<br>
+      Mobile: ${addr.phone}</div>
+      <button class="btn ghost" onclick="checkoutStep='address';go('checkout')">Edit address</button>`
+    : `<div class="empty"><h3>No address saved yet</h3>
+       <p>Your delivery address will be saved here at checkout.</p></div>`}
+  </div>`;
+}
+function helpPage() {
+  app.innerHTML = `<div class="wrap page"><h1>Help</h1>
+    ${WHATSAPP_NUMBER
+      ? `<p><a class="btn" target="_blank" rel="noopener"
+           href="https://wa.me/${WHATSAPP_NUMBER}">Chat on WhatsApp</a></p>`
+      : `<div class="notice"><strong>Ordering opens soon.</strong>
+         Till then, message us on
+         <a href="https://www.instagram.com/thevidyasingh" target="_blank" rel="noopener">Instagram</a>
+         or <a href="https://www.youtube.com/@thevidyasingh" target="_blank" rel="noopener">YouTube</a>.</div>`}
+    <div style="margin-top:16px">
+      ${accountRow("How to measure", "Step-by-step measurement guide", "measureState=null;go('measure')")}
+      ${accountRow("Shipping", "Delivery across India", "go('page','shipping')")}
+      ${accountRow("Returns and alterations", "Free alteration within 7 days", "go('page','returns')")}
+    </div>
+    <h3 class="option-title">Common questions</h3>
+    <input type="search" id="faqSearch" placeholder="Search questions"
+      aria-label="Search questions" class="faq-search"
+      oninput="filterFaqs(this.value)">
+    <div id="faqList">${faqHtml("")}</div>
+  </div>`;
+}
+function faqHtml(q) {
+  const hits = FAQS.filter(f =>
+    (f[0] + " " + f[1]).toLowerCase().includes(q.toLowerCase()));
+  return hits.length
+    ? hits.map(f => `<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join("")
+    : `<div class="empty"><h3>No answer found</h3><p>Try a different word.</p></div>`;
+}
+function filterFaqs(q) {
+  document.getElementById("faqList").innerHTML = faqHtml(q);
+}
+
 // ---- Measurement guide (Step 6) ----
 const MEASURE_FIELDS = [
   ["bust", "Bust", "Around the fullest part of the bust", 24, 60, "band", 38],
@@ -958,17 +1068,44 @@ function chooseOldBlouse() {
 }
 
 const INFO_PAGES = {
-  about: ["About Vidya Singh", "Custom blouse stitching from Prayagraj, delivered across India. [Photo and story to be added.]"],
-  contact: ["Contact", "Message us on Instagram or YouTube: @thevidyasingh. [WhatsApp number and address to be added.]"],
-  shipping: ["Shipping", "We deliver across India. Stitching time depends on the design. [Courier charges and days to be added.]"],
-  returns: ["Returns and alterations", "If the fitting is not right, tell us within 7 days and we will alter it free of cost. [Full policy to be added.]"],
-  privacy: ["Privacy", "Your Bag, wishlist and pincode are saved only on your phone. [Full policy to be added.]"],
-  measure: ["How to measure", "Use a soft measuring tape and keep it snug, not tight. Measure bust, waist, shoulder and blouse length, and note the numbers in inches. A step-by-step picture guide is coming here."],
-  terms: ["Terms", "Prices shown are sample prices until real prices are added. [Full terms to be added.]"],
+  about: ["About Vidya Singh",
+    "Vidya Singh stitches custom blouses in Prayagraj and delivers across India. "
+    + "Choose a design, give your measurements, send your saree fabric or choose ours, "
+    + "and your blouse is stitched to your size.\n\n[To fill in: photo, your story, "
+    + "years of experience, shop address.]"],
+  contact: ["Contact",
+    "Instagram and YouTube: @thevidyasingh.\n\n[To fill in: WhatsApp number, "
+    + "shop address, opening hours.]"],
+  shipping: ["Shipping",
+    "We deliver across India. Stitching time depends on the design and starts after "
+    + "we receive your fabric. You can courier your fabric to us, ask for pickup in "
+    + "Prayagraj, or drop it at the shop.\n\n[To fill in: pickup and delivery charges, "
+    + "courier days, fabric sending address.]"],
+  returns: ["Returns and alterations",
+    "Every blouse is stitched to your measurements. If the fitting is not right, "
+    + "tell us within 7 days of delivery and we will alter it free of cost. "
+    + "Because each piece is made for you, we cannot take returns for change of mind."
+    + "\n\n[To fill in: who pays alteration courier, refund rules if we make a mistake.]"],
+  privacy: ["Privacy",
+    "Your Bag, wishlist, measurements, address and orders are saved only on your "
+    + "phone, in your browser. We do not run accounts or trackers on this site. "
+    + "When you order on WhatsApp, we use your name, number and address only to "
+    + "stitch and deliver your blouse.\n\n[To fill in: contact for privacy questions.]"],
+  terms: ["Terms",
+    "Designs, photos and prices on this site are samples until real ones are added. "
+    + "Stitching prices do not include fabric unless stated. Your order is confirmed "
+    + "on WhatsApp before stitching begins, and payment details are shared there."
+    + "\n\n[To fill in: advance payment rule, cancellation rule.]"],
+  measure: ["How to measure",
+    "Use a soft measuring tape and keep it snug, not tight. Our step-by-step guide "
+    + "covers bust, under-bust, waist, shoulder, apex point, blouse length, front and "
+    + "back neck depth, armhole, sleeve length and sleeve round. You can also send a "
+    + "well-fitting old blouse instead."],
 };
 function infoPage(slug) {
   const page = INFO_PAGES[slug] || INFO_PAGES.about;
-  app.innerHTML = `<div class="wrap page"><h1>${page[0]}</h1><p>${page[1]}</p></div>`;
+  app.innerHTML = `<div class="wrap page"><h1>${page[0]}</h1>
+    ${page[1].split("\n\n").map(t => `<p style="margin-bottom:12px">${t}</p>`).join("")}</div>`;
 }
 function videosPage() {
   app.innerHTML = `<div class="wrap page"><h1>Videos</h1>
@@ -977,26 +1114,20 @@ function videosPage() {
     <p style="margin-top:16px"><a class="btn" target="_blank" rel="noopener"
       href="https://www.youtube.com/@thevidyasingh">Open YouTube channel</a></p></div>`;
 }
-function accountPage() {
-  app.innerHTML = `<div class="wrap page"><h1>Your account</h1>
-    <div class="notice">Your Bag and wishlist are saved on this phone.
-    For help with an order, message us on Instagram or YouTube.</div>
-    <p><button class="btn small" onclick="go('designs')">See designs</button></p></div>`;
-}
-
 function routeFromHash() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const name = parts[0] || "home";
   if (name === "design") return { name, arg: +(parts[1] || 0) || null };
   if (name === "page") return { name, arg: parts[1] || "about" };
-  if (["home", "designs", "videos", "wishlist", "bag", "account", "measure", "checkout"].includes(name))
+  if (["home", "designs", "videos", "wishlist", "bag", "account", "measure", "checkout", "orders", "addresses", "help"].includes(name))
     return { name, arg: null };
   if (name === "cart") return { name: "bag", arg: null };
   return { name: "home", arg: null };
 }
 let view = routeFromHash();
 function go(name, arg = null) {
-  const hash = name === "design" ? "#/design/" + arg : "#/" + name;
+  const hash = name === "design" ? "#/design/" + arg
+    : name === "page" ? "#/page/" + arg : "#/" + name;
   if (location.hash === hash) { view = { name, arg }; render(); window.scrollTo({ top: 0 }); }
   else location.hash = hash;
 }
@@ -1006,7 +1137,8 @@ function render() {
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
   ({ home, designs, design: () => design(view.arg), videos: videosPage,
-     page: () => infoPage(view.arg), measure: measurePage, checkout: checkoutPage,
+     page: () => infoPage(view.arg), measure: measurePage, checkout: checkoutPage, orders: ordersPage,
+     addresses: addressesPage, help: helpPage,
      wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
 const scrollPositions = {};
