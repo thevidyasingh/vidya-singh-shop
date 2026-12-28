@@ -231,6 +231,7 @@ function bannerGo(i) {
 function startBanner() {
   clearInterval(bannerTimer);
   document.body.classList.toggle("listing", view.name === "designs");
+  document.body.classList.toggle("product", view.name === "design");
   const track = document.getElementById("bannerTrack");
   if (!track) return;
   const dots = document.querySelectorAll("#bannerDots button");
@@ -411,60 +412,162 @@ function renderFilterSheet() {
   </div>`;
 }
 
-let galleryIdx = 0;
+// Delivery estimate inputs — set these when LILA confirms the numbers.
+// Until then the page shows stitching days only and invents nothing.
+const FABRIC_PICKUP_DAYS = null;
+const COURIER_DAYS = null;
+const NECK_OPTIONS = ["Boat Neck", "V Neck", "Sweetheart", "Deep Back", "High Neck", "Round"];
+const SLEEVE_OPTIONS = ["Sleeveless", "Short", "Elbow", "Full"];
+let customise = null;
+
+function designTotal(d) {
+  return d.price + [...customise.addons]
+    .reduce((sum, id) => sum + (ADDONS.find(a => a.id === id)?.price || 0), 0);
+}
 function design(id) {
   const d = byId(id); if (!d) return go("designs");
+  if (!customise || customise.designId !== d.id) {
+    customise = { designId: d.id, neck: d.neck, sleeve: d.sleeve,
+                  addons: new Set(), fabric: "send", sendBy: "courier" };
+  }
   const photos = d.images;
   const wished = wishlist.includes(d.id);
   const similar = DESIGNS.filter(x => x.cat === d.cat && x.id !== d.id).slice(0, 4);
   const shareText = encodeURIComponent(
     `See this blouse design: ${d.name} — ${inr(d.price)} at Vidya Singh\n${designLink(d.id)}`);
-  app.innerHTML = `<div class="wrap"><div class="detail">
-    <div class="gallery">
-      <div class="main" id="mainPhoto" onclick="this.classList.toggle('zoomed')"
-           title="Tap to zoom">
-        <img src="${photos[galleryIdx]}" alt="${d.name} sample photo">
-        <span class="sample-photo">Sample photo</span></div>
-      <p class="muted" style="margin-top:8px">Tap photo to zoom · Sample photos</p>
-      ${photos.length > 1 ? `<div class="thumbs">${photos.map((p, i) => `
-        <button class="${i === galleryIdx ? "on" : ""}" onclick="galleryIdx=${i};render()"
-          aria-label="Photo ${i + 1}"><img src="${p}" alt=""></button>`).join("")}</div>` : ""}
+  const totalDays = (FABRIC_PICKUP_DAYS != null && COURIER_DAYS != null)
+    ? d.days + FABRIC_PICKUP_DAYS + COURIER_DAYS : null;
+  app.innerHTML = `<div class="product-page">
+    <div class="gallery-full">
+      <div class="gallery-track" id="galleryTrack">
+        ${photos.map((p, i) => `
+        <button class="gallery-slide" onclick="openPhoto('${p}')"
+          aria-label="Open photo ${i + 1} full screen">
+          <img src="${p}" alt="${d.name} sample photo">
+          <span class="sample-photo">Sample photo</span>
+        </button>`).join("")}
+      </div>
+      ${photos.length > 1 ? `<div class="dots gallery-dots" id="galleryDots">
+        ${photos.map((_, i) => `<button aria-label="Photo ${i + 1}"
+          class="${i === 0 ? "on" : ""}"></button>`).join("")}</div>` : ""}
+      <button class="float-btn float-back" onclick="history.back()" aria-label="Back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+      </button>
+      <div class="float-right">
+        <a class="float-btn" aria-label="Share on WhatsApp" target="_blank" rel="noopener"
+           href="https://wa.me/?text=${shareText}">${ICON.share}</a>
+        <button class="float-btn ${wished ? "on" : ""}" aria-label="Save to wishlist"
+          onclick="toggleWish(${d.id},event)">${ICON.heart}</button>
+      </div>
     </div>
-    <div>
+
+    <div class="wrap product-body">
       <p class="muted">${d.cat}</p>
       <h1>${d.name}</h1>
-      <p class="stars">${stars(d.rating)} <span class="muted">(${d.reviews} sample reviews)</span></p>
-      <p class="big-price">${inr(d.price)} <small>starting price · stitching only</small></p>
-      <p>Order today, get it by <strong>${deliveryDate(d.days)}</strong> (${d.days} days).
-         Express available for ₹200 extra.</p>
-      <ul class="spec-list">
-        <li><strong>Neck:</strong> ${d.neck}</li>
-        <li><strong>Sleeve:</strong> ${sleeveLabel(d)}</li>
-        <li><strong>Fabric:</strong> your saree fabric, or choose ours</li>
-        <li><strong>Fitting:</strong> stitched to your measurements; free alteration within 7 days</li>
-      </ul>
-      <h3 style="font-size:22px">Add-ons</h3>
-      <div>${ADDONS.map(a => `<div class="addon"><span>${a.name}</span>
-        <strong>+ ${inr(a.price)}</strong></div>`).join("")}</div>
-      <div class="actions">
-        <button class="btn ghost" onclick="addToCart(${d.id},false)">Add to Bag</button>
-        <button class="btn" onclick="addToCart(${d.id},true)">Buy now</button>
-        <button class="icon-btn ${wished ? "on" : ""}" aria-label="Save to wishlist"
-          onclick="toggleWish(${d.id},event)">${ICON.heart}</button>
-        <a class="icon-btn" aria-label="Share on WhatsApp" target="_blank" rel="noopener"
-           href="https://wa.me/?text=${shareText}">${ICON.share}</a>
+      <p class="big-price">Stitching from ${inr(d.price)}</p>
+      <p class="muted">Fabric not included</p>
+      <p class="ready" style="margin-top:8px">${totalDays != null
+        ? `Expected delivery by ${deliveryDate(totalDays)} (${d.days} days stitching + ${FABRIC_PICKUP_DAYS} days fabric pickup + ${COURIER_DAYS} days courier)`
+        : `Ready in ${d.days} days after we receive your fabric`}</p>
+
+      <h3 class="option-title">Neck style</h3>
+      <div class="neck-grid neck-select">${NECK_OPTIONS.map(n => `
+        <button class="neck-tile ${customise.neck === n ? "on" : ""}"
+          onclick="customise.neck='${n}';render()">${neckDrawing(n)}
+          <span>${n.replace(" Neck", "")}</span></button>`).join("")}</div>
+
+      <h3 class="option-title">Sleeve</h3>
+      <div class="chips">${SLEEVE_OPTIONS.map(sv => `
+        <button class="chip ${customise.sleeve === sv ? "on" : ""}"
+          onclick="customise.sleeve='${sv}';render()">${sleeveLabel({sleeve:sv})}</button>`).join("")}
       </div>
-      ${WHATSAPP_NUMBER ? "" : `<p class="muted">Ordering opens soon.</p>`}
+
+      <h3 class="option-title">Add-ons</h3>
+      <div>${ADDONS.map(a => `
+        <label class="addon-check">
+          <input type="checkbox" ${customise.addons.has(a.id) ? "checked" : ""}
+            onchange="toggleAddon('${a.id}', this.checked)">
+          <span class="grow">${a.name}</span>
+          <strong>+ ${inr(a.price)}</strong>
+        </label>`).join("")}</div>
+
+      <h3 class="option-title">Fabric</h3>
+      <label class="addon-check">
+        <input type="radio" name="fabric" ${customise.fabric === "send" ? "checked" : ""}
+          onchange="customise.fabric='send';render()">
+        <span class="grow">I'll send my saree fabric</span></label>
+      ${customise.fabric === "send" ? `<div class="chips sub-chips">
+        ${[["courier","By courier"],["pickup","Prayagraj pickup"],["drop","Drop at shop"]]
+          .map(o => `<button class="chip ${customise.sendBy === o[0] ? "on" : ""}"
+            onclick="customise.sendBy='${o[0]}';render()">${o[1]}</button>`).join("")}
+      </div>` : ""}
+      <label class="addon-check">
+        <input type="radio" name="fabric" ${customise.fabric === "ours" ? "checked" : ""}
+          onchange="customise.fabric='ours';render()">
+        <span class="grow">Use your fabric</span>
+        <span class="muted">charge confirmed before stitching</span></label>
+
+      <div class="measure-row">
+        <button class="btn ghost" onclick="toast('Measurement guide opens soon')">Add measurements</button>
+        <a href="#/page/measure">How to measure</a>
+      </div>
+      ${WHATSAPP_NUMBER ? `<p style="margin-top:12px">
+        <a class="btn ghost" target="_blank" rel="noopener"
+          href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Reference photo for " + d.name + "\n" + designLink(d.id))}">Send reference photo on WhatsApp</a></p>`
+      : `<p class="muted" style="margin-top:12px">Ordering opens soon.</p>`}
+
+      <div style="margin-top:24px">
+        <details><summary>Details</summary>
+          <p>${d.cat} blouse, ${customise.neck.toLowerCase()}, ${sleeveLabel(customise).toLowerCase()}.
+          Stitched to your measurements. Sample photo shown until real photos are added.</p></details>
+        <details><summary>Delivery</summary>
+          <p>Stitching takes ${d.days} days after we receive your fabric.
+          We deliver across India.</p></details>
+        <details><summary>Alteration policy</summary>
+          <p>If the fitting is not right, tell us within 7 days and we will
+          alter it free of cost.</p></details>
+      </div>
     </div>
-  </div>
-  <section><div class="sec-head"><div><h2>Customer photos</h2><div class="gold-rule"></div></div></div>
-    <div class="reviews">${SAMPLE_REVIEWS.map(r => `
-      <article class="review"><img src="${r.img}" alt="Customer sample photo">
-        <span class="sample-tag">Sample review</span>
-        <p class="stars">${ICON.star.repeat(r.stars)}</p><p>${r.text}</p>
-        <p class="muted"><strong>${r.name}</strong></p></article>`).join("")}</div>
-  </section>
-  ${similar.length ? section("Similar designs", similar, "", d.cat) : ""}
+
+    ${similar.length ? `<section class="wrap">
+      <div class="sec-head"><h2>Similar designs</h2>
+        <button onclick="openCat('${d.cat}')">See all</button></div>
+      <div class="card-row">${similar.map(card).join("")}</div></section>` : ""}
+
+    <div class="sticky-bag-bar">
+      <div><span class="muted">Total</span><br>
+        <strong class="price">${inr(designTotal(d))}</strong></div>
+      <button class="btn" id="addBagBtn" onclick="addCustomisedToBag(${d.id})">Add to Bag</button>
+    </div>
+    <div id="photoRoot"></div>
+  </div>`;
+  const track = document.getElementById("galleryTrack");
+  const dots = document.querySelectorAll("#galleryDots button");
+  if (track && dots.length) track.addEventListener("scroll", () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    dots.forEach((dot, j) => dot.classList.toggle("on", j === i));
+  }, { passive: true });
+}
+function toggleAddon(id, on) {
+  on ? customise.addons.add(id) : customise.addons.delete(id);
+  render();
+}
+function addCustomisedToBag(id) {
+  cart.push({ designId: id, neck: customise.neck, sleeve: customise.sleeve,
+    addons: [...customise.addons], fabric: customise.fabric,
+    sendBy: customise.fabric === "send" ? customise.sendBy : "",
+    price: designTotal(byId(id)), addedAt: Date.now() });
+  store.set("vs-cart", cart); counts();
+  toast("Added to Bag");
+}
+function openPhoto(src) {
+  document.getElementById("photoRoot").innerHTML = `
+  <div class="photo-full" onclick="this.remove()">
+    <img src="${src}" alt="Blouse sample photo, full screen">
+    <button class="float-btn photo-close" aria-label="Close photo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <span class="sample-photo">Sample photo</span>
   </div>`;
 }
 
@@ -516,6 +619,7 @@ const INFO_PAGES = {
   shipping: ["Shipping", "We deliver across India. Stitching time depends on the design. [Courier charges and days to be added.]"],
   returns: ["Returns and alterations", "If the fitting is not right, tell us within 7 days and we will alter it free of cost. [Full policy to be added.]"],
   privacy: ["Privacy", "Your Bag, wishlist and pincode are saved only on your phone. [Full policy to be added.]"],
+  measure: ["How to measure", "Use a soft measuring tape and keep it snug, not tight. Measure bust, waist, shoulder and blouse length, and note the numbers in inches. A step-by-step picture guide is coming here."],
   terms: ["Terms", "Prices shown are sample prices until real prices are added. [Full terms to be added.]"],
 };
 function infoPage(slug) {
@@ -567,7 +671,7 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 window.addEventListener("hashchange", () => {
   view = routeFromHash();
-  if (view.name === "design") galleryIdx = 0;
+  
   render();
   const saved = scrollPositions[location.hash];
   window.scrollTo({ top: view.name === "design" ? 0 : (saved || 0) });
