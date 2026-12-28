@@ -65,8 +65,7 @@ function card(d) {
     <div class="info">
       <h3>${d.name}</h3>
       <p class="meta">${d.cat} · ${d.neck} · ${sleeveLabel(d)}</p>
-      <div class="row"><span class="price">${inr(d.price)}</span>
-        <span class="stars">${stars(d.rating)} (${d.reviews})</span></div>
+      <div class="row"><span class="price">${inr(d.price)}</span></div>
       <p class="ready">Ready in ${d.days} days</p>
     </div></article>`;
 }
@@ -231,6 +230,7 @@ function bannerGo(i) {
 }
 function startBanner() {
   clearInterval(bannerTimer);
+  document.body.classList.toggle("listing", view.name === "designs");
   const track = document.getElementById("bannerTrack");
   if (!track) return;
   const dots = document.querySelectorAll("#bannerDots button");
@@ -276,46 +276,138 @@ function filtered() {
   if (s === "high") list.sort((a, b) => b.price - a.price);
   if (s === "fast") list.sort((a, b) => a.days - b.days);
   if (s === "popular") list.sort((a, b) => b.reviews - a.reviews);
+  if (s === "new") list.sort((a, b) =>
+    (b.tag === "new") - (a.tag === "new") || b.id - a.id);
   return list;
 }
-const opts = (vals, cur) => vals.map(v =>
-  `<option ${v === cur ? "selected" : ""}>${v}</option>`).join("");
+const SORT_OPTIONS = [
+  ["popular", "Popular"], ["new", "New"], ["low", "Price: low to high"],
+  ["high", "Price: high to low"], ["fast", "Fastest"],
+];
+const FILTER_GROUPS = [
+  ["cat", "Category", () => CATEGORIES],
+  ["neck", "Neck", () => ["All", ...new Set(DESIGNS.map(d => d.neck))]],
+  ["sleeve", "Sleeve", () => ["All", ...new Set(DESIGNS.map(d => d.sleeve))]],
+  ["price", "Price", () => [["All", "Any price"], ["600", "Under ₹600"],
+    ["1000", "Under ₹1,000"], ["1500", "Under ₹1,500"]]],
+  ["days", "Delivery time", () => [["All", "Any time"], ["5", "Within 5 days"],
+    ["7", "Within 7 days"], ["10", "Within 10 days"]]],
+  ["occasion", "Occasion", () => ["All", ...OCCASIONS]],
+];
+let draftFilters = null;
+let activeFilterGroup = "cat";
 
+function appliedChips() {
+  const chips = [];
+  const add = (label, clear) =>
+    chips.push(`<button class="chip on" onclick="${clear}">${label} ✕</button>`);
+  if (filters.tag) add({trending:"Trending",new:"New",bestseller:"Best sellers"}[filters.tag],
+    "filters.tag='';render()");
+  if (filters.cat !== "All") add(filters.cat, "filters.cat='All';render()");
+  if (filters.neck !== "All") add(filters.neck, "filters.neck='All';render()");
+  if (filters.sleeve !== "All") add(sleeveLabel({sleeve:filters.sleeve}),
+    "filters.sleeve='All';render()");
+  if (filters.price !== "All") add("Under " + inr(+filters.price),
+    "filters.price='All';render()");
+  if (filters.days !== "All") add("Within " + filters.days + " days",
+    "filters.days='All';render()");
+  if (filters.occasion !== "All") add(filters.occasion,
+    "filters.occasion='All';render()");
+  if (filters.q) add('"' + filters.q + '"', "filters.q='';render()");
+  return chips.length
+    ? `<div class="chips applied">${chips.join("")}</div>` : "";
+}
 function designs() {
-  const necks = ["All", ...new Set(DESIGNS.map(d => d.neck))];
-  const sleeves = ["All", ...new Set(DESIGNS.map(d => d.sleeve))];
-  app.innerHTML = `<div class="wrap">
-    <section style="padding-top:26px"><h1 style="font-size:38px;color:var(--pink)">${filters.tag ? {trending:"Trending now",new:"New arrivals",bestseller:"Best sellers"}[filters.tag] : "All designs"}</h1>
-    <p class="muted">Sample catalogue — photos and prices will be replaced with real ones.</p>
-    ${filters.tag ? `<p style="margin-top:10px"><button class="chip on" onclick="filters.tag='';render()">${filters.tag} ✕</button></p>` : ""}</section>
-    <div class="tools">
-      <div class="chips">${CATEGORIES.map(c =>
-        `<button class="chip ${filters.cat === c ? "on" : ""}"
-          onclick="filters.cat='${c}';filters.tag='';render()">${c}</button>`).join("")}</div>
-      <div class="row">
-        <input type="search" placeholder="Search design, neck, sleeve…" value="${filters.q}"
-          oninput="filters.q=this.value;document.getElementById('results').innerHTML=grid(filtered())"
-          aria-label="Search designs">
-        <select aria-label="Sort" onchange="filters.sort=this.value;render()">
-          ${[["popular","Most popular"],["low","Price: low to high"],
-             ["high","Price: high to low"],["fast","Fastest delivery"]]
-            .map(o => `<option value="${o[0]}" ${filters.sort === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}
-        </select>
+  const list = filtered();
+  const title = filters.tag
+    ? {trending:"Trending",new:"New arrivals",bestseller:"Best sellers"}[filters.tag]
+    : filters.cat !== "All" ? filters.cat
+    : filters.occasion !== "All" ? filters.occasion
+    : "All designs";
+  app.innerHTML = `<div class="wrap listing-page">
+    <section style="padding-top:16px">
+      <h1 class="listing-title">${title}</h1>
+      <p class="muted">${list.length} design${list.length === 1 ? "" : "s"} ·
+        sample photos and prices</p>
+      ${appliedChips()}
+    </section>
+    <div id="results">${list.length ? grid(list)
+      : `<div class="empty"><h3>No design found</h3>
+         <p>Try removing a filter.</p>
+         <p style="margin-top:12px"><button class="btn small"
+           onclick="resetFilters();render()">Clear filters</button></p></div>`}
+    </div>
+  </div>
+  <div class="sort-filter-bar">
+    <button onclick="openSort()">Sort</button>
+    <span class="bar-divider"></span>
+    <button onclick="openFilter()">Filter${activeFilterCount()
+      ? ` <i class="tab-count inline-count">${activeFilterCount()}</i>` : ""}</button>
+  </div>
+  <div id="sheetRoot"></div>`;
+}
+function activeFilterCount() {
+  return [filters.cat !== "All", filters.neck !== "All",
+    filters.sleeve !== "All", filters.price !== "All",
+    filters.days !== "All", filters.occasion !== "All"].filter(Boolean).length;
+}
+function closeSheet() {
+  document.getElementById("sheetRoot").innerHTML = "";
+}
+function openSort() {
+  document.getElementById("sheetRoot").innerHTML = `
+  <div class="sheet-backdrop" onclick="closeSheet()"></div>
+  <div class="sheet" role="dialog" aria-label="Sort designs">
+    <div class="sheet-handle"></div>
+    <h3>Sort by</h3>
+    ${SORT_OPTIONS.map(o => `
+      <button class="sheet-option ${filters.sort === o[0] ? "on" : ""}"
+        onclick="filters.sort='${o[0]}';closeSheet();render()">
+        <span>${o[1]}</span>${filters.sort === o[0] ? "<span>✓</span>" : ""}
+      </button>`).join("")}
+  </div>`;
+}
+function openFilter() {
+  draftFilters = { ...filters };
+  activeFilterGroup = "cat";
+  renderFilterSheet();
+}
+function draftCount() {
+  const keep = filters;
+  filters = draftFilters;
+  const n = filtered().length;
+  filters = keep;
+  return n;
+}
+function renderFilterSheet() {
+  const group = FILTER_GROUPS.find(g => g[0] === activeFilterGroup);
+  const options = group[2]().map(o => Array.isArray(o) ? o : [o, o]);
+  document.getElementById("sheetRoot").innerHTML = `
+  <div class="sheet-backdrop" onclick="closeSheet()"></div>
+  <div class="sheet sheet-full" role="dialog" aria-label="Filter designs">
+    <div class="sheet-head">
+      <h3>Filters</h3>
+      <button class="link-btn" onclick="closeSheet()">Close</button>
+    </div>
+    <div class="filter-body">
+      <div class="filter-groups">
+        ${FILTER_GROUPS.map(g => `
+          <button class="${g[0] === activeFilterGroup ? "on" : ""}"
+            onclick="activeFilterGroup='${g[0]}';renderFilterSheet()">${g[1]}</button>`).join("")}
       </div>
-      <div class="row">
-        <select aria-label="Neck style" onchange="filters.neck=this.value;render()">${opts(necks, filters.neck)}</select>
-        <select aria-label="Sleeve style" onchange="filters.sleeve=this.value;render()">${opts(sleeves, filters.sleeve)}</select>
-        <select aria-label="Price" onchange="filters.price=this.value;render()">
-          ${[["All","Any price"],["600","Under ₹600"],["1000","Under ₹1,000"],["1500","Under ₹1,500"],["99999","₹1,500+"]]
-            .map(o => `<option value="${o[0]}" ${filters.price === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}
-        </select>
-        <select aria-label="Delivery time" onchange="filters.days=this.value;render()">
-          ${[["All","Any time"],["5","Within 5 days"],["7","Within 7 days"],["10","Within 10 days"]]
-            .map(o => `<option value="${o[0]}" ${filters.days === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}
-        </select>
+      <div class="filter-options">
+        ${options.map(o => `
+          <button class="sheet-option ${String(draftFilters[group[0]]) === String(o[0]) ? "on" : ""}"
+            onclick="draftFilters.${group[0]}='${o[0]}';renderFilterSheet()">
+            <span>${o[1]}</span>
+            ${String(draftFilters[group[0]]) === String(o[0]) ? "<span>✓</span>" : ""}
+          </button>`).join("")}
       </div>
     </div>
-    <div id="results">${grid(filtered())}</div>
+    <div class="sheet-foot">
+      <button class="btn ghost" onclick="draftFilters={...draftFilters,cat:'All',neck:'All',sleeve:'All',price:'All',days:'All',occasion:'All'};renderFilterSheet()">Clear all</button>
+      <button class="btn" onclick="filters=draftFilters;closeSheet();render()">Show ${draftCount()} designs</button>
+    </div>
   </div>`;
 }
 
