@@ -508,7 +508,9 @@ function design(id) {
         <span class="muted">charge confirmed before stitching</span></label>
 
       <div class="measure-row">
-        <button class="btn ghost" onclick="toast('Measurement guide opens soon')">Add measurements</button>
+        <button class="btn ghost" onclick="measureState=null;go('measure')">${customise.measurementProfile || store.get("vs-measure-selected","")
+          ? "Measurements: " + (customise.measurementProfile || store.get("vs-measure-selected",""))
+          : "Add measurements"}</button>
         <a href="#/page/measure">How to measure</a>
       </div>
       ${WHATSAPP_NUMBER ? `<p style="margin-top:12px">
@@ -556,7 +558,9 @@ function addCustomisedToBag(id) {
   cart.push({ designId: id, neck: customise.neck, sleeve: customise.sleeve,
     addons: [...customise.addons], fabric: customise.fabric,
     sendBy: customise.fabric === "send" ? customise.sendBy : "",
-    price: designTotal(byId(id)), addedAt: Date.now() });
+    price: designTotal(byId(id)),
+    measurementProfile: customise.measurementProfile || store.get("vs-measure-selected", ""),
+    addedAt: Date.now() });
   store.set("vs-cart", cart); counts();
   toast("Added to Bag");
 }
@@ -613,6 +617,181 @@ function bagPage() {
          Your Bag is saved on this phone.</div>`}
     </div>`;
 }
+// ---- Measurement guide (Step 6) ----
+const MEASURE_FIELDS = [
+  ["bust", "Bust", "Around the fullest part of the bust", 24, 60, "band", 38],
+  ["underBust", "Under-bust", "Around the body just below the bust", 20, 56, "band", 48],
+  ["waist", "Waist", "Around the natural waist", 20, 56, "band", 72],
+  ["shoulder", "Shoulder", "From one shoulder tip to the other", 10, 20, "band", 18],
+  ["apex", "Apex point", "From the shoulder down to the bust point", 6, 14, "vertical", 0],
+  ["length", "Blouse length", "From the shoulder down to where the blouse ends", 10, 20, "vertical", 0],
+  ["frontNeck", "Front neck depth", "From the shoulder down to the front neckline", 3, 12, "vertical", 0],
+  ["backNeck", "Back neck depth", "From the shoulder down to the back neckline", 2, 14, "vertical", 0],
+  ["armhole", "Armhole", "Around the armhole, tape under the arm", 10, 24, "circle", 0],
+  ["sleeveLength", "Sleeve length", "From the shoulder tip down the arm", 0, 24, "vertical", 0],
+  ["sleeveRound", "Sleeve round", "Around the arm where the sleeve ends", 6, 24, "circle", 0],
+];
+let measureState = null;
+function measureProfiles() { return store.get("vs-measure-profiles", []); }
+function saveMeasureProfiles(list) { store.set("vs-measure-profiles", list); }
+function measureDrawing(field) {
+  const [, , , , , kind, y] = field;
+  const tape = kind === "band"
+    ? `<rect x="34" y="${y}" width="52" height="7" rx="3" fill="var(--rani)" opacity=".85"/>
+       <path d="M34 ${y + 3.5} H86" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 3"/>`
+    : kind === "circle"
+    ? `<circle cx="88" cy="34" r="11" fill="none" stroke="var(--rani)" stroke-width="4" stroke-dasharray="5 3"/>`
+    : `<path d="M60 16 V84" stroke="var(--rani)" stroke-width="4" stroke-dasharray="6 4" stroke-linecap="round"/>
+       <path d="M52 16 H68 M52 84 H68" stroke="var(--rani)" stroke-width="3" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 120 100" class="measure-svg" aria-hidden="true">
+    <path d="M42 12 Q60 20 78 12 L88 26 L96 44 L84 48 L84 90 L36 90 L36 48 L24 44 L32 26 Z"
+      fill="var(--blush)" stroke="var(--rani)" stroke-width="2" stroke-linejoin="round"/>
+    ${tape}</svg>`;
+}
+function measurePage() {
+  if (!measureState) {
+    measureState = { step: -1, unit: "in", values: {}, name: "My size", oldBlouse: false };
+  }
+  const profiles = measureProfiles();
+  if (measureState.step === -1) {
+    app.innerHTML = `<div class="wrap page">
+      <h1>Measurements</h1>
+      <p class="muted">Give your size once, save it on this phone, and reuse it
+        for every order.</p>
+      ${profiles.length ? `<h3 class="option-title">Saved profiles</h3>
+        ${profiles.map((p, i) => `
+        <div class="list-item"><div class="grow"><strong>${p.name}</strong><br>
+          <span class="muted">${p.oldBlouse ? "Old blouse" :
+            "Bust " + (p.values.bust || "-") + " in · Waist " + (p.values.waist || "-") + " in"}</span></div>
+          <button class="btn small" onclick="useProfile(${i})">Use</button>
+          <button class="link-btn" onclick="deleteProfile(${i})">Delete</button></div>`).join("")}` : ""}
+      <p style="margin-top:20px"><button class="btn" onclick="measureState.step=0;render()">
+        Start measuring</button></p>
+      <p style="margin-top:12px"><button class="btn ghost" onclick="chooseOldBlouse()">
+        I'll send a well-fitting old blouse instead</button></p>
+    </div>`;
+    return;
+  }
+  if (measureState.step >= MEASURE_FIELDS.length) return measureSummary();
+  const field = MEASURE_FIELDS[measureState.step];
+  const [key, label, help, min, max] = field;
+  const inches = measureState.values[key];
+  const shown = inches == null ? ""
+    : measureState.unit === "in" ? inches : Math.round(inches * 2.54 * 2) / 2;
+  const unusual = inches != null && (inches < min || inches > max);
+  const progress = Math.round(measureState.step / MEASURE_FIELDS.length * 100);
+  app.innerHTML = `<div class="wrap page measure-page">
+    <div class="tape-progress" role="progressbar" aria-valuenow="${progress}"
+      aria-valuemin="0" aria-valuemax="100">
+      <div class="tape-fill" style="width:${progress}%"></div>
+    </div>
+    <p class="muted">Step ${measureState.step + 1} of ${MEASURE_FIELDS.length}</p>
+    <h1>${label}</h1>
+    ${measureDrawing(field)}
+    <p class="muted">${help}. Keep the tape snug, not tight.</p>
+    <div class="unit-toggle">
+      <button class="chip ${measureState.unit === "in" ? "on" : ""}"
+        onclick="measureState.unit='in';render()">Inches</button>
+      <button class="chip ${measureState.unit === "cm" ? "on" : ""}"
+        onclick="measureState.unit='cm';render()">cm</button>
+    </div>
+    <div class="measure-input">
+      <button aria-label="Decrease" onclick="stepMeasure(-1)">−</button>
+      <input id="measureValue" type="number" inputmode="decimal" step="0.25"
+        value="${shown}" placeholder="0" aria-label="${label} in ${measureState.unit === "in" ? "inches" : "centimetres"}"
+        onchange="setMeasure(this.value)">
+      <span>${measureState.unit === "in" ? "in" : "cm"}</span>
+      <button aria-label="Increase" onclick="stepMeasure(1)">+</button>
+    </div>
+    ${unusual ? `<p class="measure-warn">This looks unusual for ${label.toLowerCase()}
+      (usually ${min}–${max} inches). Please check once — you can still continue.</p>` : ""}
+    <div class="measure-nav">
+      <button class="btn ghost" onclick="measureBack()">Back</button>
+      <button class="btn" onclick="measureNext()">${measureState.step === MEASURE_FIELDS.length - 1 ? "See summary" : "Next"}</button>
+    </div>
+  </div>`;
+}
+function setMeasure(v) {
+  const field = MEASURE_FIELDS[measureState.step];
+  const n = parseFloat(v);
+  if (isNaN(n)) { delete measureState.values[field[0]]; }
+  else measureState.values[field[0]] =
+    measureState.unit === "in" ? n : Math.round(n / 2.54 * 4) / 4;
+  render();
+}
+function stepMeasure(dir) {
+  const field = MEASURE_FIELDS[measureState.step];
+  const stepIn = measureState.unit === "in" ? 0.25 : 0.5 / 2.54;
+  const cur = measureState.values[field[0]] || 0;
+  measureState.values[field[0]] = Math.max(0, Math.round((cur + dir * stepIn) * 4) / 4);
+  render();
+}
+function measureNext() {
+  const field = MEASURE_FIELDS[measureState.step];
+  if (measureState.values[field[0]] == null) {
+    toast("Enter your " + field[1].toLowerCase() + " measurement");
+    return;
+  }
+  measureState.step++;
+  render(); window.scrollTo({ top: 0 });
+}
+function measureBack() {
+  measureState.step--;
+  render(); window.scrollTo({ top: 0 });
+}
+function measureSummary() {
+  app.innerHTML = `<div class="wrap page">
+    <h1>Check your measurements</h1>
+    ${measureState.oldBlouse
+      ? `<div class="notice">You will send a well-fitting old blouse.
+         We will stitch to that size.</div>`
+      : MEASURE_FIELDS.map((f, i) => `
+        <div class="list-item"><div class="grow"><strong>${f[1]}</strong></div>
+          <span>${measureState.values[f[0]] ?? "-"} in</span>
+          <button class="link-btn" onclick="measureState.step=${i};render()">Edit</button>
+        </div>`).join("")}
+    <label class="profile-name">Profile name
+      <input id="profileName" value="${measureState.name}" maxlength="30"
+        aria-label="Profile name"></label>
+    <div class="measure-nav">
+      <button class="btn ghost" onclick="measureState.step=${measureState.oldBlouse ? -1 : MEASURE_FIELDS.length - 1};render()">Back</button>
+      <button class="btn" onclick="saveProfile()">Save profile</button>
+    </div>
+  </div>`;
+}
+function saveProfile() {
+  const name = document.getElementById("profileName").value.trim() || "My size";
+  const profiles = measureProfiles().filter(p => p.name !== name);
+  profiles.push({ name, values: measureState.values, oldBlouse: measureState.oldBlouse });
+  saveMeasureProfiles(profiles);
+  store.set("vs-measure-selected", name);
+  if (customise) customise.measurementProfile = name;
+  toast("Profile saved: " + name);
+  measureState = null;
+  history.back();
+}
+function useProfile(i) {
+  const p = measureProfiles()[i];
+  if (!p) return;
+  store.set("vs-measure-selected", p.name);
+  if (customise) customise.measurementProfile = p.name;
+  toast("Using profile: " + p.name);
+  measureState = null;
+  history.back();
+}
+function deleteProfile(i) {
+  const profiles = measureProfiles();
+  profiles.splice(i, 1);
+  saveMeasureProfiles(profiles);
+  render();
+}
+function chooseOldBlouse() {
+  measureState.oldBlouse = true;
+  measureState.values = {};
+  measureState.step = MEASURE_FIELDS.length;
+  render();
+}
+
 const INFO_PAGES = {
   about: ["About Vidya Singh", "Custom blouse stitching from Prayagraj, delivered across India. [Photo and story to be added.]"],
   contact: ["Contact", "Message us on Instagram or YouTube: @thevidyasingh. [WhatsApp number and address to be added.]"],
@@ -645,7 +824,7 @@ function routeFromHash() {
   const name = parts[0] || "home";
   if (name === "design") return { name, arg: +(parts[1] || 0) || null };
   if (name === "page") return { name, arg: parts[1] || "about" };
-  if (["home", "designs", "videos", "wishlist", "bag", "account"].includes(name))
+  if (["home", "designs", "videos", "wishlist", "bag", "account", "measure"].includes(name))
     return { name, arg: null };
   if (name === "cart") return { name: "bag", arg: null };
   return { name: "home", arg: null };
@@ -662,7 +841,7 @@ function render() {
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
   ({ home, designs, design: () => design(view.arg), videos: videosPage,
-     page: () => infoPage(view.arg),
+     page: () => infoPage(view.arg), measure: measurePage,
      wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
 const scrollPositions = {};
