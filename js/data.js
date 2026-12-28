@@ -1,0 +1,45 @@
+// Sample catalogue data — replaceable. Prices editable in admin (Phase 3).
+const ADDONS = [
+  { id: "lining", name: "Cotton lining", price: 100 },
+  { id: "padding", name: "Padding", price: 150 },
+  { id: "piping", name: "Piping", price: 80 },
+  { id: "latkan", name: "Latkan (tassels)", price: 120 },
+  { id: "zip", name: "Zip instead of hooks", price: 60 },
+  { id: "express", name: "Express stitching", price: 200 },
+];
+
+// img: sample photo (replaceable), hue: sample colour variant of the photo
+const DESIGNS = [
+  { id:1,  name:"Royal Blue Designer Blouse", cat:"Designer", neck:"V Neck", sleeve:"Elbow", price:1200, days:7, img:"assets/blue.jpg", hue:0, tag:"bestseller", rating:4.8, reviews:42 },
+  { id:2,  name:"Emerald Latkan Back Blouse", cat:"Party Wear", neck:"Deep Back", sleeve:"Short", price:950, days:6, img:"assets/green.jpg", hue:0, tag:"trending", rating:4.7, reviews:35 },
+  { id:3,  name:"Rani Red Aari Work Blouse", cat:"Aari / Maggam", neck:"V Neck", sleeve:"Elbow", price:1800, days:10, img:"assets/red.jpg", hue:0, tag:"bestseller", rating:4.9, reviews:58 },
+  { id:4,  name:"Bridal Hand Work Blouse", cat:"Bridal", neck:"Sweetheart", sleeve:"Elbow", price:2500, days:14, img:"assets/red.jpg", hue:18, tag:"trending", rating:5.0, reviews:21 },
+  { id:5,  name:"Plain Daily Wear Blouse", cat:"Daily Wear", neck:"Round", sleeve:"Short", price:350, days:4, img:"assets/green.jpg", hue:40, tag:"", rating:4.5, reviews:64 },
+  { id:6,  name:"Lined Cotton Blouse", cat:"Daily Wear", neck:"Round", sleeve:"Short", price:450, days:4, img:"assets/blue.jpg", hue:60, tag:"new", rating:4.6, reviews:18 },
+  { id:7,  name:"Princess Cut Blouse", cat:"Designer", neck:"Boat Neck", sleeve:"Sleeveless", price:600, days:5, img:"assets/blue.jpg", hue:-35, tag:"trending", rating:4.7, reviews:39 },
+  { id:8,  name:"Padded Party Blouse", cat:"Party Wear", neck:"Sweetheart", sleeve:"Sleeveless", price:750, days:6, img:"assets/red.jpg", hue:-45, tag:"", rating:4.6, reviews:27 },
+  { id:9,  name:"Boat Neck Elegant Blouse", cat:"Designer", neck:"Boat Neck", sleeve:"Elbow", price:850, days:6, img:"assets/green.jpg", hue:-60, tag:"new", rating:4.8, reviews:12 },
+  { id:10, name:"High Neck Blouse", cat:"Designer", neck:"High Neck", sleeve:"Full", price:1100, days:7, img:"assets/blue.jpg", hue:90, tag:"", rating:4.7, reviews:16 },
+  { id:11, name:"Backless Dori Blouse", cat:"Party Wear", neck:"Deep Back", sleeve:"Sleeveless", price:1050, days:7, img:"assets/green.jpg", hue:70, tag:"trending", rating:4.6, reviews:31 },
+  { id:12, name:"Maggam Work Bridal Blouse", cat:"Bridal", neck:"Round", sleeve:"Elbow", price:3200, days:15, img:"assets/red.jpg", hue:35, tag:"", rating:4.9, reviews:14 },
+  { id:13, name:"Embroidery Sleeve Blouse", cat:"Aari / Maggam", neck:"Round", sleeve:"Elbow", price:1400, days:9, img:"assets/blue.jpg", hue:130, tag:"new", rating:4.8, reviews:9 },
+  { id:14, name:"Simple Lined Blouse", cat:"Daily Wear", neck:"V Neck", sleeve:"Short", price:450, days:4, img:"assets/red.jpg", hue:80, tag:"bestseller", rating:4.5, reviews:73 },
+  { id:15, name:"Princess Padded Blouse", cat:"Party Wear", neck:"V Neck", sleeve:"Short", price:900, days:6, img:"assets/green.jpg", hue:-90, tag:"", rating:4.7, reviews:24 },
+  { id:16, name:"Designer Back Neck Blouse", cat:"Designer", neck:"Deep Back", sleeve:"Elbow", price:1250, days:8, img:"assets/red.jpg", hue:-80, tag:"new", rating:4.8, reviews:11 },
+  { id:17, name:"Bridal Zari Blouse", cat:"Bridal", neck:"V Neck", sleeve:"Elbow", price:2800, days:14, img:"assets/blue.jpg", hue:-70, tag:"bestseller", rating:4.9, reviews:19 },
+  { id:18, name:"Daily Wear Boat Neck", cat:"Daily Wear", neck:"Boat Neck", sleeve:"Short", price:500, days:5, img:"assets/green.jpg", hue:120, tag:"", rating:4.4, reviews:29 },
+];
+
+const CATEGORIES = ["All","Bridal","Designer","Party Wear","Daily Wear","Aari / Maggam"];
+const SAMPLE_REVIEWS = [
+  { name:"Sample — Priya, Prayagraj", stars:5, text:"Fitting was perfect. I gave measurements on the phone and the blouse came ready to wear.", img:"assets/red.jpg" },
+  { name:"Sample — Sunita, Lucknow", stars:5, text:"Very neat stitching. The latkan design looked exactly like the photo.", img:"assets/green.jpg" },
+  { name:"Sample — Anjali, Varanasi", stars:4, text:"Delivered before my sister's wedding. Easy to order, no shop visit needed.", img:"assets/blue.jpg" },
+];
+const FAQS = [
+  ["How do I give my size?", "After choosing a design, we show a simple picture guide. You measure with a tape and type the numbers. You can also send a well-fitting old blouse."],
+  ["Can I give my own fabric?", "Yes. You can send your saree fabric by courier, we pick it up in Prayagraj, or you drop it at the shop. Or choose our fabric."],
+  ["How many days will it take?", "Plain blouses take 4–5 days. Bridal hand work takes 14–15 days. Express stitching is available for ₹200 extra."],
+  ["What if the fitting is not right?", "Tell us within 7 days. We will alter it free of cost."],
+  ["How can I pay?", "UPI, card, net banking, advance payment, or cash on delivery."],
+];
