@@ -461,3 +461,11 @@ body.product{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
   padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-top:8px;
   min-height:48px}
 .form-error{color:var(--rani);font-weight:700;min-height:24px;margin-bottom:8px}
+
+/* account and help (Step 8) */
+.account-row{display:flex;align-items:center;gap:12px;width:100%;background:none;
+  border:0;border-bottom:1px solid var(--line);padding:16px 4px;text-align:left;
+  font-size:16px;min-height:56px}
+.account-row .grow{flex:1}
+.faq-search{width:100%;font-family:inherit;font-size:16px;padding:12px;
+  border:1.5px solid var(--line);border-radius:12px;margin-bottom:16px;min-height:48px}
