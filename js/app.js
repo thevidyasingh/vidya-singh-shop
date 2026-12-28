@@ -14,7 +14,7 @@ const store = {
 };
 let wishlist = store.get("vs-wishlist", []);
 let cart = store.get("vs-cart", []);
-let filters = { q:"", cat:"All", neck:"All", sleeve:"All", price:"All", days:"All", sort:"popular", tag:"" };
+let filters = { q:"", cat:"All", neck:"All", sleeve:"All", price:"All", days:"All", sort:"popular", tag:"", occasion:"All" };
 
 const inr = n => "₹" + n.toLocaleString("en-IN");
 const byId = id => DESIGNS.find(d => d.id === id);
@@ -80,80 +80,192 @@ function section(title, list, tag, cat) {
     <div class="gold-rule"></div></div>
     <button onclick="${action}">See all →</button></div>${grid(list)}</section>`;
 }
-function openCat(cat) { filters.cat = cat; filters.tag = ""; go("designs"); }
-function openTag(tag) { filters.tag = tag; filters.cat = "All"; go("designs"); }
+function resetFilters() {
+  filters = { q:"", cat:"All", neck:"All", sleeve:"All", price:"All",
+              days:"All", sort:"popular", tag:"", occasion:"All" };
+}
+function openCat(cat) { resetFilters(); filters.cat = cat; go("designs"); }
+function openTag(tag) { resetFilters(); filters.tag = tag; go("designs"); }
+function openNeck(neck) { resetFilters(); filters.neck = neck; go("designs"); }
+function openPrice(price) { resetFilters(); filters.price = String(price); go("designs"); }
+function openOccasion(occ) { resetFilters(); filters.occasion = occ; go("designs"); }
 
+const NECK_DRAWINGS = {
+  "Boat Neck": "M20 30 Q60 48 100 30",
+  "V Neck": "M25 25 L60 75 L95 25",
+  "Sweetheart": "M25 35 Q42 15 60 38 Q78 15 95 35",
+  "Deep Back": "M25 20 Q60 95 95 20",
+  "High Neck": "M30 35 Q60 25 90 35",
+  "Round": "M25 28 Q60 70 95 28",
+};
+function neckDrawing(neck) {
+  return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor"
+    stroke-width="3" stroke-linecap="round" aria-hidden="true">
+    <path d="M15 95 L15 45 Q15 25 35 18 M105 95 L105 45 Q105 25 85 18" opacity=".35"/>
+    <path d="${NECK_DRAWINGS[neck]}"/></svg>`;
+}
+let bannerTimer = null;
 function home() {
   const catImg = { "Bridal":"assets/red.jpg", "Designer":"assets/blue.jpg",
     "Party Wear":"assets/green.jpg", "Daily Wear":"assets/green.jpg", "Aari / Maggam":"assets/red.jpg" };
+  const catLabel = { "Party Wear":"Party", "Daily Wear":"Daily", "Aari / Maggam":"Aari/Maggam" };
+  const pincode = store.get("vs-pincode", "");
+  const banners = [
+    ["Wedding season", "Bridal blouses stitched to your size", "assets/red.jpg", "openCat('Bridal')", "Shop bridal"],
+    ["New arrivals", "Fresh designs just added", "assets/blue.jpg", "openTag('new')", "See new"],
+    ["Made to your size", "Your measurements, our stitching", "assets/green.jpg", "go('designs')", "Choose a design"],
+    ["First order offer", WHATSAPP_NUMBER ? "Save ₹100 with FIRST100" : "Ordering opens soon", "assets/red.jpg", "go('designs')", "See designs"],
+  ];
+  const rowSection = (title, list, tag) => `
+    <section class="wrap"><div class="sec-head"><h2>${title}</h2>
+      <button onclick="openTag('${tag}')">See all</button></div>
+      <div class="card-row">${list.map(card).join("")}</div></section>`;
   app.innerHTML = `
-  <div class="hero">
-    <img src="assets/red.jpg" alt="Custom stitched blouse sample photo">
-    <div class="hero-shade"></div>
-    <div class="hero-text">
-      <h1>Your blouse, stitched to your size</h1>
-      <p>Choose a design, give your measurements, and we stitch it for you.</p>
-      <button class="btn" onclick="go('designs')">Order your blouse</button>
-    </div>
+  <div class="pincode-strip wrap">
+    <span>Deliver to: <strong>${pincode || "add pincode"}</strong></span>
+    <button class="link-btn" onclick="editPincode()">${pincode ? "Change" : "Add"}</button>
+    <span id="pincodeEdit"></span>
   </div>
 
-  <section class="wrap"><div class="sec-head"><div><h2>Shop by style</h2>
-    <div class="gold-rule"></div></div></div>
-    <div class="cats">${CATEGORIES.slice(1).map(c => `
-      <button class="cat" onclick="openCat('${c}')">
+  <nav class="bubbles wrap" aria-label="Categories">
+    ${CATEGORIES.slice(1).map(c => `
+      <button class="bubble" onclick="openCat('${c}')">
         <img src="${catImg[c]}" alt="${c} sample photo">
-        <span>${c}<small>${DESIGNS.filter(d => d.cat === c).length} designs</small></span>
-      </button>`).join("")}</div>
+        <span>${catLabel[c] || c}</span></button>`).join("")}
+  </nav>
+
+  <div class="banner-wrap wrap">
+    <div class="banner-track" id="bannerTrack">
+      ${banners.map(b => `
+      <article class="banner">
+        <img src="${b[2]}" alt="Blouse sample photo">
+        <div class="banner-shade"></div>
+        <div class="banner-text"><h2>${b[0]}</h2><p>${b[1]}</p>
+          <button class="btn" onclick="${b[3]}">${b[4]}</button></div>
+        <span class="sample-photo">Sample photo</span>
+      </article>`).join("")}
+    </div>
+    <div class="dots" id="bannerDots">${banners.map((_, i) =>
+      `<button aria-label="Banner ${i + 1}" class="${i === 0 ? "on" : ""}"
+        onclick="bannerGo(${i})"></button>`).join("")}</div>
+  </div>
+
+  <section class="wrap"><div class="sec-head"><h2>Shop by neck</h2></div>
+    <div class="neck-grid">${Object.keys(NECK_DRAWINGS).map(n => `
+      <button class="neck-tile" onclick="openNeck('${n}')">${neckDrawing(n)}
+        <span>${n.replace(" Neck", "")}</span></button>`).join("")}</div>
   </section>
 
-  ${section("Trending now", DESIGNS.filter(d => d.tag === "trending").slice(0, 4), "trending")}
-  ${section("New arrivals", DESIGNS.filter(d => d.tag === "new").slice(0, 4), "new")}
-  ${section("Best sellers", DESIGNS.filter(d => d.tag === "bestseller").slice(0, 4), "bestseller")}
+  ${rowSection("Trending", DESIGNS.filter(d => d.tag === "trending"), "trending")}
 
-  ${WHATSAPP_NUMBER ? `<section class="wrap"><div class="offer">
-    <div><h2>First order offer</h2><p>Use this code when you order and save ₹100.</p></div>
-    <span class="code">FIRST100</span></div>
-  </section>` : ""}
+  <section class="wrap"><div class="sec-head"><h2>Shop by price</h2></div>
+    <div class="price-tiles">${[600, 1000, 1500].map(v => `
+      <button class="price-tile" onclick="openPrice(${v})">Under ${inr(v)}</button>`).join("")}
+    </div></section>
 
-  <section class="wrap"><div class="sec-head"><div><h2>How it works</h2>
-    <div class="gold-rule"></div></div></div>
-    <div class="steps">
-      ${[["Choose a design","Pick the blouse style you like and customise the neck, sleeve and more."],
+  <section class="wrap"><div class="sec-head"><h2>Shop by occasion</h2></div>
+    <div class="price-tiles">${OCCASIONS.map(o => `
+      <button class="price-tile" onclick="openOccasion('${o}')">${o}</button>`).join("")}
+    </div></section>
+
+  <section class="wrap"><div class="sec-head"><h2>New arrivals</h2>
+    <button onclick="openTag('new')">See all</button></div>
+    ${grid(DESIGNS.filter(d => d.tag === "new").slice(0, 4))}</section>
+
+  <section class="wrap"><div class="sec-head"><h2>Watch &amp; Shop</h2></div>
+    ${SHORTS.length ? `<div class="shorts-row">${SHORTS.map(v => `
+      <article class="short-card">
+        <button class="short-thumb" onclick="playShort(this, '${v.id}')"
+          aria-label="Play video ${v.title || ""}">
+          <img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="Video thumbnail" loading="lazy">
+          <span class="play-badge">Play</span></button>
+        ${v.designId ? `<button class="btn small" onclick="go('design',${v.designId})">Order this design</button>` : ""}
+      </article>`).join("")}</div>`
+    : `<div class="notice">Design videos are coming soon. Watch our work on
+       <a href="https://www.youtube.com/@thevidyasingh" target="_blank" rel="noopener">YouTube</a>.</div>`}
+  </section>
+
+  ${rowSection("Best sellers", DESIGNS.filter(d => d.tag === "bestseller"), "bestseller")}
+
+  ${WHATSAPP_NUMBER ? `<section class="wrap">
+    <button class="offer offer-btn" onclick="copyOffer()">
+      <span><strong>First order offer</strong><br>Tap to copy the code and save ₹100</span>
+      <span class="code">FIRST100</span></button></section>` : ""}
+
+  <section class="wrap"><div class="sec-head"><h2>How it works</h2></div>
+    <div class="steps stitch-steps">
+      ${[["Choose a design","Pick the blouse style you like."],
          ["Give your measurements","Follow our simple picture guide, or send a well-fitting old blouse."],
          ["Send your fabric","Courier your saree fabric to us, or choose our fabric."],
          ["Get it at home","We stitch, check the quality and deliver to your door."]]
         .map((s, i) => `<div class="step"><div class="num">${i + 1}</div>
           <h3>${s[0]}</h3><p>${s[1]}</p></div>`).join("")}
-    </div>
-  </section>
+    </div></section>
 
-  <section class="wrap"><div class="sec-head"><div><h2>Happy customers</h2>
-    <div class="gold-rule"></div></div></div>
-    <div class="reviews">${SAMPLE_REVIEWS.map(r => `
-      <article class="review"><img src="${r.img}" alt="Customer blouse sample photo">
-        <span class="sample-tag">Sample review</span>
-        <p class="stars">${ICON.star.repeat(r.stars)}</p>
-        <p>${r.text}</p><p class="muted"><strong>${r.name}</strong></p></article>`).join("")}
-    </div>
-  </section>
+  <section class="wrap"><div class="promise-strip">
+    <span>Made to your size</span>
+    <span>Free alteration within 7 days</span>
+    <span>Delivery across India</span>
+  </div></section>
 
-  <section class="wrap"><div class="sec-head"><div><h2>Questions</h2>
-    <div class="gold-rule"></div></div></div>
+  <section class="wrap"><div class="sec-head"><h2>Questions</h2></div>
     ${FAQS.map(f => `<details><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join("")}
-  </section>
-
-  <section class="wrap"><div class="notice">
-    <h3>Need help choosing?</h3>
-    <p>Ordering opens soon. Till then, see our work on
-    <a href="https://www.instagram.com/thevidyasingh" target="_blank" rel="noopener">Instagram</a>
-    and <a href="https://www.youtube.com/@thevidyasingh" target="_blank" rel="noopener">YouTube</a>.</p>
-  </div></section>`;
+  </section>`;
+  startBanner();
+}
+function editPincode() {
+  document.getElementById("pincodeEdit").innerHTML = `
+    <input id="pincodeInput" inputmode="numeric" maxlength="6" placeholder="Pincode"
+      value="${store.get("vs-pincode", "")}" aria-label="Delivery pincode">
+    <button class="btn small" onclick="savePincode()">Save</button>`;
+  document.getElementById("pincodeInput").focus();
+}
+function savePincode() {
+  const v = document.getElementById("pincodeInput").value.trim();
+  if (!/^\d{6}$/.test(v)) { toast("Enter a 6-digit pincode"); return; }
+  store.set("vs-pincode", v); render(); toast("Pincode saved");
+}
+function bannerGo(i) {
+  const track = document.getElementById("bannerTrack");
+  if (track) track.scrollTo({ left: i * track.clientWidth, behavior: "smooth" });
+}
+function startBanner() {
+  clearInterval(bannerTimer);
+  const track = document.getElementById("bannerTrack");
+  if (!track) return;
+  const dots = document.querySelectorAll("#bannerDots button");
+  const sync = () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    dots.forEach((d, j) => d.classList.toggle("on", j === i));
+  };
+  track.addEventListener("scroll", sync, { passive: true });
+  let paused = false;
+  track.addEventListener("touchstart", () => paused = true, { passive: true });
+  track.addEventListener("touchend", () => setTimeout(() => paused = false, 3000), { passive: true });
+  track.addEventListener("mouseenter", () => paused = true);
+  track.addEventListener("mouseleave", () => paused = false);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  bannerTimer = setInterval(() => {
+    if (paused || !document.body.contains(track)) return;
+    const next = (Math.round(track.scrollLeft / track.clientWidth) + 1) % dots.length;
+    bannerGo(next);
+  }, 4000);
+}
+function copyOffer() {
+  navigator.clipboard?.writeText("FIRST100");
+  toast("Code FIRST100 copied");
+}
+function playShort(btn, id) {
+  btn.outerHTML = `<iframe class="short-player" title="Design video"
+    src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0"
+    allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
 }
 
 function filtered() {
   let list = DESIGNS.filter(d =>
     (!filters.tag || d.tag === filters.tag) &&
     (filters.cat === "All" || d.cat === filters.cat) &&
+    (filters.occasion === "All" || d.occasion === filters.occasion) &&
     (filters.neck === "All" || d.neck === filters.neck) &&
     (filters.sleeve === "All" || d.sleeve === filters.sleeve) &&
     (filters.price === "All" || d.price <= +filters.price) &&
@@ -306,6 +418,18 @@ function bagPage() {
          Your Bag is saved on this phone.</div>`}
     </div>`;
 }
+const INFO_PAGES = {
+  about: ["About Vidya Singh", "Custom blouse stitching from Prayagraj, delivered across India. [Photo and story to be added.]"],
+  contact: ["Contact", "Message us on Instagram or YouTube: @thevidyasingh. [WhatsApp number and address to be added.]"],
+  shipping: ["Shipping", "We deliver across India. Stitching time depends on the design. [Courier charges and days to be added.]"],
+  returns: ["Returns and alterations", "If the fitting is not right, tell us within 7 days and we will alter it free of cost. [Full policy to be added.]"],
+  privacy: ["Privacy", "Your Bag, wishlist and pincode are saved only on your phone. [Full policy to be added.]"],
+  terms: ["Terms", "Prices shown are sample prices until real prices are added. [Full terms to be added.]"],
+};
+function infoPage(slug) {
+  const page = INFO_PAGES[slug] || INFO_PAGES.about;
+  app.innerHTML = `<div class="wrap page"><h1>${page[0]}</h1><p>${page[1]}</p></div>`;
+}
 function videosPage() {
   app.innerHTML = `<div class="wrap page"><h1>Videos</h1>
     <p class="muted">Watch our blouse designs and stitching videos on YouTube.
@@ -324,6 +448,7 @@ function routeFromHash() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const name = parts[0] || "home";
   if (name === "design") return { name, arg: +(parts[1] || 0) || null };
+  if (name === "page") return { name, arg: parts[1] || "about" };
   if (["home", "designs", "videos", "wishlist", "bag", "account"].includes(name))
     return { name, arg: null };
   if (name === "cart") return { name: "bag", arg: null };
@@ -337,9 +462,11 @@ function go(name, arg = null) {
 }
 function render() {
   counts();
+  clearInterval(bannerTimer);
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
   ({ home, designs, design: () => design(view.arg), videos: videosPage,
+     page: () => infoPage(view.arg),
      wishlist: wishlistPage, bag: bagPage, account: accountPage })[view.name]();
 }
 const scrollPositions = {};
@@ -355,9 +482,7 @@ window.addEventListener("hashchange", () => {
 });
 document.querySelectorAll("[data-go]").forEach(b =>
   b.addEventListener("click", () => {
-    if (b.dataset.go === "designs")
-      filters = { q:"", cat:"All", neck:"All", sleeve:"All",
-                  price:"All", days:"All", sort:"popular", tag:"" };
+    if (b.dataset.go === "designs") resetFilters();
     go(b.dataset.go);
   }));
 if (!location.hash) history.replaceState(null, "", "#/home");
