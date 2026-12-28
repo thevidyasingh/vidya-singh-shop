@@ -30,11 +30,15 @@ function toast(msg) {
   t.textContent = msg; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
 }
-function counts() {
+function counts(bounce) {
   document.querySelectorAll('[data-count="wish"]').forEach(el => {
     el.textContent = wishlist.length; el.classList.toggle("zero", !wishlist.length); });
   document.querySelectorAll('[data-count="bag"]').forEach(el => {
-    el.textContent = cart.length; el.classList.toggle("zero", !cart.length); });
+    el.textContent = cart.length; el.classList.toggle("zero", !cart.length);
+    if (bounce && cart.length) {
+      el.classList.remove("bounce"); void el.offsetWidth;
+      el.classList.add("bounce");
+    } });
 }
 const sleeveLabel = d => d.sleeve === "Sleeveless" ? "Sleeveless" : d.sleeve + " sleeve";
 const designLink = id => location.origin + location.pathname + "#/design/" + id;
@@ -352,13 +356,27 @@ function activeFilterCount() {
     filters.sleeve !== "All", filters.price !== "All",
     filters.days !== "All", filters.occasion !== "All"].filter(Boolean).length;
 }
+let sheetTouchY = null, sheetDragY = 0;
+function sheetSwipe(e) {
+  if (sheetTouchY == null) return;
+  sheetDragY = Math.max(0, e.touches[0].clientY - sheetTouchY);
+  const el = document.querySelector(".sheet");
+  if (el && sheetDragY > 0) el.style.transform = `translateY(${sheetDragY}px)`;
+}
+function sheetSwipeEnd() {
+  const el = document.querySelector(".sheet");
+  if (sheetDragY > 90) closeSheet();
+  else if (el) el.style.transform = "";
+  sheetTouchY = null; sheetDragY = 0;
+}
 function closeSheet() {
   document.getElementById("sheetRoot").innerHTML = "";
 }
 function openSort() {
   document.getElementById("sheetRoot").innerHTML = `
   <div class="sheet-backdrop" onclick="closeSheet()"></div>
-  <div class="sheet" role="dialog" aria-label="Sort designs">
+  <div class="sheet" role="dialog" aria-label="Sort designs" ontouchstart="sheetTouchY=event.touches[0].clientY"
+      ontouchmove="sheetSwipe(event)" ontouchend="sheetSwipeEnd()">
     <div class="sheet-handle"></div>
     <h3>Sort by</h3>
     ${SORT_OPTIONS.map(o => `
@@ -385,7 +403,8 @@ function renderFilterSheet() {
   const options = group[2]().map(o => Array.isArray(o) ? o : [o, o]);
   document.getElementById("sheetRoot").innerHTML = `
   <div class="sheet-backdrop" onclick="closeSheet()"></div>
-  <div class="sheet sheet-full" role="dialog" aria-label="Filter designs">
+  <div class="sheet sheet-full" role="dialog" aria-label="Filter designs" ontouchstart="sheetTouchY=event.touches[0].clientY"
+      ontouchmove="sheetSwipe(event)" ontouchend="sheetSwipeEnd()">
     <div class="sheet-head">
       <h3>Filters</h3>
       <button class="link-btn" onclick="closeSheet()">Close</button>
@@ -561,7 +580,12 @@ function addCustomisedToBag(id) {
     price: designTotal(byId(id)),
     measurementProfile: customise.measurementProfile || store.get("vs-measure-selected", ""),
     addedAt: Date.now() });
-  store.set("vs-cart", cart); counts();
+  store.set("vs-cart", cart); counts(true);
+  const addBtn = document.getElementById("addBagBtn");
+  if (addBtn) {
+    addBtn.textContent = "Added \u2713";
+    setTimeout(() => { addBtn.textContent = "Add to Bag"; }, 1400);
+  }
   toast("Added to Bag");
 }
 function openPhoto(src) {
@@ -1133,6 +1157,8 @@ function go(name, arg = null) {
 }
 function render() {
   counts();
+  app.classList.remove("page-in"); void app.offsetWidth;
+  app.classList.add("page-in");
   clearInterval(bannerTimer);
   document.querySelectorAll(".bottombar button").forEach(b =>
     b.classList.toggle("on", b.dataset.go === view.name));
